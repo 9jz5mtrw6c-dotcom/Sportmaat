@@ -134,6 +134,7 @@ html[data-th=rood]{--teal:#c9302c;--acc2:#ff7b73;--acc3:#ffa8a2;--bg:#400e0e;--c
 .cal u.bd{position:absolute;bottom:3px;right:4px;font-size:8px;font-weight:800;text-decoration:none;line-height:1}
 .lg{display:inline-block;min-width:16px;height:16px;padding:0 2px;border-radius:4px;vertical-align:middle;margin:0 2px;font-size:9px;line-height:16px;text-align:center;font-weight:800;box-sizing:border-box}
 .lg.a{background:#2fa763;color:#fff}.lg.b{background:#f0bd2e;color:#2b2000}.lg.c{background:#e03131}.lg.f{background:transparent;border:1px solid #8a9aa0}
+#app .tabs{position:relative;z-index:5;padding:4px 0 max(10px,calc(3px + env(safe-area-inset-bottom)*.7))}#app .tabs button{min-height:48px;justify-content:center;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-appearance:none;appearance:none}
 </style></head><body><div id="app"></div>
 <script>
 const K='sportmaat-v2';
@@ -224,7 +225,7 @@ const OP=()=>Object.assign({},OPD,S.opt||{});
 function setOpt(k,v){S.opt=Object.assign({},S.opt,{[k]:v});save()}
 const THEMES=[{id:'auto',n:'Automatisch',c1:'#12395a',c2:'#000',tc:'#12395a'},{id:'zee',n:'Zee',c1:'#12395a',c2:'#1d8a76',tc:'#12395a'},{id:'blauw',n:'Blauw',c1:'#163b63',c2:'#347fc4',tc:'#163b63'},{id:'grijs',n:'Grijs',c1:'#3a3f44',c2:'#8aa0ad',tc:'#2b2f33'},{id:'zwart',n:'Zwart',c1:'#000',c2:'#1f9c85',tc:'#000000'},{id:'roze',n:'Roze',c1:'#5a1740',c2:'#e0457b',tc:'#2a0a1d'},{id:'goud',n:'Goud',c1:'#4a3a0c',c2:'#d9a521',tc:'#241c05'},{id:'paars',n:'Paars',c1:'#2d1b5a',c2:'#7b4fd0',tc:'#150d2e'},{id:'rood',n:'Rood',c1:'#5a1414',c2:'#c9302c',tc:'#2a0909'}];
 function applyTheme(){try{let id=OP().theme||'zee';if(id==='auto')id=matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'zwart':'zee';const t=THEMES.find(x=>x.id===id)||THEMES[1];document.documentElement.setAttribute('data-th',t.id);const m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content',t.tc)}catch(e){}}
-const APP_V='v85',DATA_V=6;
+const APP_V='v86',DATA_V=6;
 let S=DEF(),warn=false,SZ=0,lastWarn=0,RTXT='';
 const IDB=(()=>{let db=null;const open=()=>db?Promise.resolve(db):new Promise((res,rej)=>{try{const q=indexedDB.open('sportmaat',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>{db=q.result;res(db)};q.onerror=()=>rej(q.error);q.onblocked=()=>rej(new Error('blocked'))}catch(e){rej(e)}});
  const tx=(m,f)=>open().then(d=>new Promise((res,rej)=>{const t=d.transaction('kv',m),r=f(t.objectStore('kv'));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)}));
@@ -555,7 +556,12 @@ function draw(){draw0();const a=document.getElementById('app');if(a&&a.classList
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(OP().theme==='auto')applyTheme()})}catch(e){}
 function draw0(){const p=V.page,tab={fv:'fit',goals:'more',inj:'more',period:'more',challenge:'more',trip:'more',tips:'home'}[p]||p;
  let pg='';try{pg=(PAGES[p]||PAGES.home)()}catch(e){pg=head('Oeps','')+`<div class="body"><div class="card"><b>⚠️ Deze pagina kon niet worden getoond.</b><div class="sub">${esc(e&&e.message||e)}</div><div class="sub">Je gegevens zijn niet aangetast. Maak voor de zekerheid een back-up via Meer.</div><button class="btn" onclick="go('home')">Naar Home</button></div></div>`}
- document.getElementById('app').innerHTML='<main id="m">'+pg+'</main>'+`<nav class="tabs">${[['home','🏠','Home'],['week','📅','Week'],['routine','☀️','Routine'],['plan','🎯','Plan'],['fit','💪','Fit'],['more','⋯','Meer']].map(t=>`<button class="${tab===t[0]?'on':''}" aria-label="${t[2]}" ${tab===t[0]?'aria-current="page"':''} onclick="go('${t[0]}',{week:mon(today),rd:today})"><i>${TI[t[0]]}</i>${t[2]}</button>`).join('')}</nav>`}
+ const TABS=[['home','🏠','Home'],['week','📅','Week'],['routine','☀️','Routine'],['plan','🎯','Plan'],['fit','💪','Fit'],['more','⋯','Meer']],ap=document.getElementById('app'),mm=document.createElement('main');mm.id='m';mm.innerHTML=pg;
+ let nv=null;for(const c of ap.children)if(c.tagName==='NAV'&&c.classList.contains('tabs'))nv=c;
+ if(nv){let om=null;for(const c of ap.children)if(c.tagName==='MAIN')om=c;if(om)ap.replaceChild(mm,om);else ap.insertBefore(mm,nv);
+  [...nv.children].forEach((bt,i)=>{const on=TABS[i][0]===tab;bt.classList.toggle('on',on);if(on)bt.setAttribute('aria-current','page');else bt.removeAttribute('aria-current')})}
+ else{ap.innerHTML='';ap.append(mm);ap.insertAdjacentHTML('beforeend',`<nav class="tabs">${TABS.map(t=>`<button class="${tab===t[0]?'on':''}" aria-label="${t[2]}" ${tab===t[0]?'aria-current="page"':''} onclick="tabGo('${t[0]}')"><i>${TI[t[0]]}</i>${t[2]}</button>`).join('')}</nav>`)}}
+let TABT=0;function tabGo(p){const w=NAVBLK-Date.now();if(w>0&&p!==V.page){clearTimeout(TABT);TABT=setTimeout(()=>tabGo(p),w+30);return}clearTimeout(TABT);go(p,{week:mon(today),rd:today})}
 function sheet(h){let y=0;document.querySelectorAll('.ov').forEach(x=>{const q=x.querySelector('.sheet');if(q)y=q.scrollTop;x.remove()});const o=document.createElement('div');o.className='ov';o.id='ov';o.onclick=e=>{if(e.target===o)closeS()};o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.innerHTML=`<div class="sheet"><button class="shx" aria-label="Sluiten" onclick="closeS()">✕</button>${h}</div>`;document.body.append(o);if(y){const q=o.querySelector('.sheet');if(q)q.scrollTop=y}}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.querySelector('.ov'))closeS()});
 const closeS=()=>{if(typeof TM!=='undefined'&&TM&&TM.id)clearInterval(TM.id);TM=null;document.querySelectorAll('#ov').forEach(o=>o.remove())};
