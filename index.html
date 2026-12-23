@@ -224,7 +224,7 @@ const OP=()=>Object.assign({},OPD,S.opt||{});
 function setOpt(k,v){S.opt=Object.assign({},S.opt,{[k]:v});save()}
 const THEMES=[{id:'auto',n:'Automatisch',c1:'#12395a',c2:'#000',tc:'#12395a'},{id:'zee',n:'Zee',c1:'#12395a',c2:'#1d8a76',tc:'#12395a'},{id:'blauw',n:'Blauw',c1:'#163b63',c2:'#347fc4',tc:'#163b63'},{id:'grijs',n:'Grijs',c1:'#3a3f44',c2:'#8aa0ad',tc:'#2b2f33'},{id:'zwart',n:'Zwart',c1:'#000',c2:'#1f9c85',tc:'#000000'},{id:'roze',n:'Roze',c1:'#5a1740',c2:'#e0457b',tc:'#2a0a1d'},{id:'goud',n:'Goud',c1:'#4a3a0c',c2:'#d9a521',tc:'#241c05'},{id:'paars',n:'Paars',c1:'#2d1b5a',c2:'#7b4fd0',tc:'#150d2e'},{id:'rood',n:'Rood',c1:'#5a1414',c2:'#c9302c',tc:'#2a0909'}];
 function applyTheme(){try{let id=OP().theme||'zee';if(id==='auto')id=matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'zwart':'zee';const t=THEMES.find(x=>x.id===id)||THEMES[1];document.documentElement.setAttribute('data-th',t.id);const m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content',t.tc)}catch(e){}}
-const APP_V='v84',DATA_V=6;
+const APP_V='v85',DATA_V=6;
 let S=DEF(),warn=false,SZ=0,lastWarn=0,RTXT='';
 const IDB=(()=>{let db=null;const open=()=>db?Promise.resolve(db):new Promise((res,rej)=>{try{const q=indexedDB.open('sportmaat',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>{db=q.result;res(db)};q.onerror=()=>rej(q.error);q.onblocked=()=>rej(new Error('blocked'))}catch(e){rej(e)}});
  const tx=(m,f)=>open().then(d=>new Promise((res,rej)=>{const t=d.transaction('kv',m),r=f(t.objectStore('kv'));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)}));
@@ -1550,7 +1550,7 @@ const recFmt=(k,v)=>{const t=RECL[k][1];return t==='t'?mmss(v):t==='km'?fk(v)+' 
 function recAll(){if(RECC&&RECC.ts===S._ts)return RECC;const best={},ev={};
  const ds=allDs().sort();
  ds.forEach(d=>items(d).forEach(x=>{if(!x.done)return;const m={},A=x.fit;
-  if(x.type==='Hardlopen'){if(A&&A.bst){if(A.bst[0]>0)m.r1=-A.bst[0];if(A.bst[1]>0)m.r5=-A.bst[1];if(A.bst[2]>0)m.r10=-A.bst[2]}const k=num(x.km);if(k>0)m.rd=k;const h=num(x.hm);if(h>0)m.rh=h}
+  if(x.type==='Hardlopen'){if(A&&A.bst){if(bstV(A,0)>0)m.r1=-bstV(A,0);if(bstV(A,1)>0)m.r5=-bstV(A,1);if(bstV(A,2)>0)m.r10=-bstV(A,2)}const k=num(x.km);if(k>0)m.rd=k;const h=num(x.hm);if(h>0)m.rh=h}
   else if(x.type==='Fietsen'){if(A&&A.bp){if(A.bp[1]>0)m.b5=A.bp[1];if(A.bp[2]>0)m.b20=A.bp[2];if(A.bp[3]>0)m.b60=A.bp[3]}const k=num(x.km);if(k>0)m.bd=k;const h=num(x.hm);if(h>0)m.bh=h}
   else if(x.type==='Wandelen'){const k=num(x.km);if(k>0)m.wd=k}else if(x.type==='Zwemmen'){const k=num(x.km);if(k>0)m.sd=k}
   Object.keys(m).forEach(k=>{const v=m[k],b=best[k];if(!b||v>b.v){if(b)(ev[d+'|'+x.id]=ev[d+'|'+x.id]||[]).push(k);best[k]={v,ds:d,id:x.id,prev:b?b.v:null}}})}));
@@ -1560,10 +1560,17 @@ function recBadge(ds,id){const L=recHas({ds,id});return L.length?`<div class="ca
 function recCard(){const R=recAll(),ks=Object.keys(RECL).filter(k=>R.best[k]);
  return`<div class="card"><h3>🏅 Persoonlijke records</h3>${ks.length?ks.map(k=>{const b=R.best[k],v=Math.abs(b.v);return`<div class="row" style="padding:5px 0;cursor:pointer" role="button" tabindex="0" onclick="${R.best[k].id&&items(b.ds).some(x=>x.id===b.id&&x.fit)?`go('fv',{fvd:'${b.ds}',fvi:'${b.id}'})`:`go('week',{week:'${mon(b.ds)}'})`}"><span>${RECL[k][0]}<br><small class="sub">${sd(b.ds)}</small></span><b>${recFmt(k,v)}</b></div>`}).join(''):'<div class="sub">Records verschijnen hier zodra je trainingen invult met afstand en hoogtemeters. Snelste 1, 5 en 10 km en het beste vermogen komen uit geïmporteerde FIT-bestanden. Een medaille 🏅 bij een training betekent een nieuw record.</div>'}</div>`}
 /* --- zones per sport --- */
-function tpace(){const m=num(OP().tp);if(m>0)return{v:m,src:'zelf ingesteld'};let p10=null,p5=null;
- for(let i=0;i<=120;i++)items(add(today,-i)).forEach(x=>{if(x.done&&x.type==='Hardlopen'&&x.fit&&x.fit.bst){const a=x.fit.bst[2],b=x.fit.bst[1];if(a>0&&(p10==null||a/10<p10))p10=a/10;if(b>0&&(p5==null||b/5<p5))p5=b/5}});
- if(p10)return{v:p10*1.035,src:'uit je snelste 10 km van de laatste 4 maanden'};if(p5)return{v:p5*1.07,src:'uit je snelste 5 km van de laatste 4 maanden'};
- const H=fitHist(),T=H[H.length-1].w;if(T.vo2>0){const q=T.vo2+4.6,v=(-.182258+Math.sqrt(.182258*.182258+4*.000104*q))/(2*.000104);return{v:60000/(.88*v),src:'geschat uit je VO₂max'}}return null}
+const bstV=(A,i)=>{const b=A&&A.bst;if(!b)return 0;return num(Array.isArray(b)?b[i]:b[['k1','k5','k10'][i]])||0};
+function tpaceRuns(days){const o=[];for(let i=0;i<days;i++)items(add(today,-i)).forEach(x=>{if(!x.done||x.type!=='Hardlopen')return;const km=num(x.km),mn=num(x.time);if(!(km>=2&&mn>=10))return;let p=mn*60/km;if(p<195||p>600)return;const hm=num(x.hm)||0;if(hm>0)p*=1-.03*Math.min(hm/km/10,3);o.push({p,km,x})});return o}
+function tpace(){const m=num(OP().tp);if(m>0)return{v:m,src:'zelf ingesteld'};
+ const R=tpaceRuns(28);let mix=null,pm=null;
+ if(R.length>=3){const K=R.reduce((a,r)=>a+r.km,0);if(K>=10){pm=R.reduce((a,r)=>a+r.p*r.km,0)/K;mix=pm/1.17}}
+ const eff=days=>{let p10=null,p5=null;for(let i=0;i<days;i++)items(add(today,-i)).forEach(x=>{if(x.done&&x.type==='Hardlopen'&&x.fit){const a=bstV(x.fit,2),b=bstV(x.fit,1);if(a>0&&(p10==null||a/10<p10))p10=a/10;if(b>0&&(p5==null||b/5<p5))p5=b/5}});const v=[];if(p10)v.push(p10*1.035);if(p5)v.push(p5*1.07);return v.length?{v:v.reduce((a,c)=>a+c,0)/v.length,t:p10&&p5?'snelste 5 en 10 km':p10?'snelste 10 km':'snelste 5 km'}:null};
+ const E=eff(mix!=null?28:120);
+ if(mix!=null&&E&&E.v){const w=E.v/mix<.92?.4:.6,v=w*E.v+(1-w)*mix;return{v,src:'berekend uit je '+R.length+' hardlooptrainingen van de laatste 4 weken (gemiddeld '+mmss(pm)+' /km) en je '+E.t+' ('+Math.round(w*100)+'%)',n:R.length}}
+ if(mix!=null)return{v:mix,src:'berekend uit je '+R.length+' hardlooptrainingen van de laatste 4 weken (gemiddeld '+mmss(pm)+' /km). Een snelle 5 of 10 km maakt het nauwkeuriger',n:R.length};
+ if(E)return{v:E.v,src:'uit je '+E.t+' van de laatste 4 maanden'};
+ const H=fitHist(),T=H[H.length-1].w;if(T.vo2>0){const q=T.vo2+4.6,v=(-.182258+Math.sqrt(.182258*.182258+4*.000104*q))/(2*.000104);return{v:60000/(.88*v),src:'geschat uit je VO₂max (te weinig hardlooptrainingen van de laatste 4 weken)'}}return null}
 function ftpNow(){const m=num(OP().ftpm);if(m>0)return{v:m,src:'zelf ingesteld'};const H=fitHist(),T=H[H.length-1].w;return T.ftp>0?{v:T.ftp,src:'geschat uit je ritten'}:null}
 function zonesCard(){const Z=hrZones(),T=tpace(),F=ftpNow(),hr=Z?ZN.map((n,i)=>`<div class="row" style="padding:3px 0"><span><b>Z${i+1}</b> ${n}</span><b>${Z[i]}–${i<4?Z[i+1]-1:Z[5]} bpm</b></div>`).join(''):'<div class="sub">Zet je maximale hartslag in (Meer → Instellingen).</div>';
  const pr=T?[['Z1 Herstel','langzamer dan '+mmss(T.v*1.29)],['Z2 Duur',mmss(T.v*1.29)+' – '+mmss(T.v*1.14)],['Z3 Tempo',mmss(T.v*1.14)+' – '+mmss(T.v*1.06)],['Z4 Drempel',mmss(T.v*1.06)+' – '+mmss(T.v*.99)],['Z5 Interval','sneller dan '+mmss(T.v*.99)]].map(q=>`<div class="row" style="padding:3px 0"><span>${q[0]}</span><b>${q[1]}</b></div>`).join(''):'<div class="sub">Vul een hardloop in met een FIT-bestand of stel je drempeltempo in.</div>';
