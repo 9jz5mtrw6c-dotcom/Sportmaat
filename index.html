@@ -225,7 +225,7 @@ const OP=()=>Object.assign({},OPD,S.opt||{});
 function setOpt(k,v){S.opt=Object.assign({},S.opt,{[k]:v});save()}
 const THEMES=[{id:'auto',n:'Automatisch',c1:'#12395a',c2:'#000',tc:'#12395a'},{id:'zee',n:'Zee',c1:'#12395a',c2:'#1d8a76',tc:'#12395a'},{id:'blauw',n:'Blauw',c1:'#163b63',c2:'#347fc4',tc:'#163b63'},{id:'grijs',n:'Grijs',c1:'#3a3f44',c2:'#8aa0ad',tc:'#2b2f33'},{id:'zwart',n:'Zwart',c1:'#000',c2:'#1f9c85',tc:'#000000'},{id:'roze',n:'Roze',c1:'#5a1740',c2:'#e0457b',tc:'#2a0a1d'},{id:'goud',n:'Goud',c1:'#4a3a0c',c2:'#d9a521',tc:'#241c05'},{id:'paars',n:'Paars',c1:'#2d1b5a',c2:'#7b4fd0',tc:'#150d2e'},{id:'rood',n:'Rood',c1:'#5a1414',c2:'#c9302c',tc:'#2a0909'}];
 function applyTheme(){try{let id=OP().theme||'zee';if(id==='auto')id=matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'zwart':'zee';const t=THEMES.find(x=>x.id===id)||THEMES[1];document.documentElement.setAttribute('data-th',t.id);const m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content',t.tc)}catch(e){}}
-const APP_V='v86',DATA_V=6;
+const APP_V='v87',DATA_V=6;
 let S=DEF(),warn=false,SZ=0,lastWarn=0,RTXT='';
 const IDB=(()=>{let db=null;const open=()=>db?Promise.resolve(db):new Promise((res,rej)=>{try{const q=indexedDB.open('sportmaat',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>{db=q.result;res(db)};q.onerror=()=>rej(q.error);q.onblocked=()=>rej(new Error('blocked'))}catch(e){rej(e)}});
  const tx=(m,f)=>open().then(d=>new Promise((res,rej)=>{const t=d.transaction('kv',m),r=f(t.objectStore('kv'));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)}));
@@ -550,11 +550,11 @@ function settingsCard(){const o=OP(),row=(on,f,t)=>`<div class="it" style="paddi
  ${row(o.beep,`setOpt('beep',${!o.beep})`,'Piepje bij timer')}${row(o.vib,`setOpt('vib',${!o.vib})`,'Trillen bij timer')}${row(o.popup,`setOpt('popup',${!o.popup})`,'Invulscherm na afvinken van een training')}${row(S.compact!==false,"S.compact=(S.compact===false);save()",'Compacte weergave (kleinere koppen en kaarten)')}`:''}</div>`}
 function setRName(q,v){S.routines=Object.assign({},S.routines);S.routines[q]={name:String(v||'').trim().slice(0,40)||DEFN[q]};save()}
 function pMore(){return head('Meer','Instellingen en back-up')+`<div class="body"><div class="mg"><button onclick="go('goals')"><i>🎯</i>Doelen en records</button><button onclick="go('challenge')"><i>🏆</i>Challenges</button><button onclick="go('period')"><i>📊</i>Periode</button><button onclick="go('inj')"><i>🩹</i>Blessures</button><button onclick="go('trip')"><i>🧭</i>Lofoten-tocht</button><button onclick="openHome()"><i>🏠</i>Home indelen</button><button onclick="openEvents()"><i>🏁</i>Evenementen</button></div>${settingsCard()}<button class="btn big" onclick="pasteStand()">🤝 Stand van maatje inlezen</button><button class="btn big" onclick="openCT()">🏷️ Eigen sporten</button><button class="btn big" onclick="openRoutes()">📍 Mijn routes</button><button class="btn big" onclick="go('plan',{sub:'voortgang'})">📈 Volledige geschiedenis</button><button class="btn big" onclick="openBackup()">💾 Back-up maken / herstellen</button><button class="btn big" onclick="openSafety()">🛟 Veiligheidskopieën</button><div class="card sub" id="stg">Opslag controleren…</div><div class="card sub">💾 Laatste back-up: ${S.lastBackup?fmt(S.lastBackup,{day:'numeric',month:'long',year:'numeric'}):'nog nooit'}<br>${warn?'⚠️ Opslag lijkt niet beschikbaar (privé browsen?). Open de app via Safari of het beginscherm.':'Je trainingsgegevens worden alleen op dit toestel bewaard. Geen account. Alleen voor het weeradvies wordt de gekozen plaats opgevraagd bij Open-Meteo.'}</div></div>`}
-const PAGES={trip:pTrip,challenge:pChallenge,home:pHome,week:pWeek,routine:pRoutine,plan:pPlan,fit:pFit,fv:pFv,goals:pGoals,inj:pInj,period:pPeriod,more:pMore};
+const PAGES={trip:pTrip,challenge:pChallenge,home:pHome,week:pWeek,routine:pRoutine,plan:pPlan,fit:pFit,yr:pYr,fv:pFv,goals:pGoals,inj:pInj,period:pPeriod,more:pMore};
 function render(){const o=document.getElementById('m'),y=o?o.scrollTop:0;draw();const n=document.getElementById('m');if(n)n.scrollTop=y}
 function draw(){draw0();const a=document.getElementById('app');if(a&&a.classList)a.classList.toggle('cp',S.compact!==false);if(V.page==='more')storageInfo();applyTheme();appTitle();wxEnsure()}
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(OP().theme==='auto')applyTheme()})}catch(e){}
-function draw0(){const p=V.page,tab={fv:'fit',goals:'more',inj:'more',period:'more',challenge:'more',trip:'more',tips:'home'}[p]||p;
+function draw0(){const p=V.page,tab={fv:'fit',yr:'fit',goals:'more',inj:'more',period:'more',challenge:'more',trip:'more',tips:'home'}[p]||p;
  let pg='';try{pg=(PAGES[p]||PAGES.home)()}catch(e){pg=head('Oeps','')+`<div class="body"><div class="card"><b>⚠️ Deze pagina kon niet worden getoond.</b><div class="sub">${esc(e&&e.message||e)}</div><div class="sub">Je gegevens zijn niet aangetast. Maak voor de zekerheid een back-up via Meer.</div><button class="btn" onclick="go('home')">Naar Home</button></div></div>`}
  const TABS=[['home','🏠','Home'],['week','📅','Week'],['routine','☀️','Routine'],['plan','🎯','Plan'],['fit','💪','Fit'],['more','⋯','Meer']],ap=document.getElementById('app'),mm=document.createElement('main');mm.id='m';mm.innerHTML=pg;
  let nv=null;for(const c of ap.children)if(c.tagName==='NAV'&&c.classList.contains('tabs'))nv=c;
@@ -1553,18 +1553,67 @@ function trendCard(){const k=V.trm||'rhr',n=56,days=[];for(let i=n-1;i>=0;i--)da
 let RECC=null;
 const RECL={r1:['Snelste 1 km','t'],r5:['Snelste 5 km','t'],r10:['Snelste 10 km','t'],rd:['Langste hardloop','km'],rh:['Meeste hoogtemeters hardlopen','hm'],b5:['Beste 5 min vermogen','w'],b20:['Beste 20 min vermogen','w'],b60:['Beste 60 min vermogen','w'],bd:['Langste fietsrit','km'],bh:['Meeste hoogtemeters fietsen','hm'],wd:['Langste wandeling','km'],sd:['Langste zwemtraining','km']};
 const recFmt=(k,v)=>{const t=RECL[k][1];return t==='t'?mmss(v):t==='km'?fk(v)+' km':t==='hm'?Math.round(v)+' m':Math.round(v)+' W'};
-function recAll(){if(RECC&&RECC.ts===S._ts)return RECC;const best={},ev={};
- const ds=allDs().sort();
+function recAll(y){y=y||'';if(!RECC||RECC.ts!==S._ts)RECC={ts:S._ts,m:{}};if(RECC.m[y])return RECC.m[y];const best={},ev={};
+ const ds=allDs().sort().filter(d=>!y||d.startsWith(y));
  ds.forEach(d=>items(d).forEach(x=>{if(!x.done)return;const m={},A=x.fit;
   if(x.type==='Hardlopen'){if(A&&A.bst){if(bstV(A,0)>0)m.r1=-bstV(A,0);if(bstV(A,1)>0)m.r5=-bstV(A,1);if(bstV(A,2)>0)m.r10=-bstV(A,2)}const k=num(x.km);if(k>0)m.rd=k;const h=num(x.hm);if(h>0)m.rh=h}
   else if(x.type==='Fietsen'){if(A&&A.bp){if(A.bp[1]>0)m.b5=A.bp[1];if(A.bp[2]>0)m.b20=A.bp[2];if(A.bp[3]>0)m.b60=A.bp[3]}const k=num(x.km);if(k>0)m.bd=k;const h=num(x.hm);if(h>0)m.bh=h}
   else if(x.type==='Wandelen'){const k=num(x.km);if(k>0)m.wd=k}else if(x.type==='Zwemmen'){const k=num(x.km);if(k>0)m.sd=k}
   Object.keys(m).forEach(k=>{const v=m[k],b=best[k];if(!b||v>b.v){if(b)(ev[d+'|'+x.id]=ev[d+'|'+x.id]||[]).push(k);best[k]={v,ds:d,id:x.id,prev:b?b.v:null}}})}));
- RECC={ts:S._ts,best,ev};return RECC}
+ return RECC.m[y]={best,ev}}
 const recHas=x=>x&&x.ds?((recAll().ev[x.ds+'|'+x.id])||[]):[];
 function recBadge(ds,id){const L=recHas({ds,id});return L.length?`<div class="card" style="border:1px solid #e0a526"><b>🏅 Nieuw record!</b><div class="sub">${L.map(k=>RECL[k][0]+': '+recFmt(k,Math.abs(recAll().best[k].v))).join(' · ')}</div></div>`:''}
-function recCard(){const R=recAll(),ks=Object.keys(RECL).filter(k=>R.best[k]);
- return`<div class="card"><h3>🏅 Persoonlijke records</h3>${ks.length?ks.map(k=>{const b=R.best[k],v=Math.abs(b.v);return`<div class="row" style="padding:5px 0;cursor:pointer" role="button" tabindex="0" onclick="${R.best[k].id&&items(b.ds).some(x=>x.id===b.id&&x.fit)?`go('fv',{fvd:'${b.ds}',fvi:'${b.id}'})`:`go('week',{week:'${mon(b.ds)}'})`}"><span>${RECL[k][0]}<br><small class="sub">${sd(b.ds)}</small></span><b>${recFmt(k,v)}</b></div>`}).join(''):'<div class="sub">Records verschijnen hier zodra je trainingen invult met afstand en hoogtemeters. Snelste 1, 5 en 10 km en het beste vermogen komen uit geïmporteerde FIT-bestanden. Een medaille 🏅 bij een training betekent een nieuw record.</div>'}</div>`}
+function recRows(R,A,showPr){const ks=Object.keys(RECL).filter(k=>R.best[k]);return ks.map(k=>{const b=R.best[k],v=Math.abs(b.v),pr=showPr&&A.best[k]&&A.best[k].ds===b.ds&&A.best[k].id===b.id;return`<div class="row" style="padding:5px 0;cursor:pointer" role="button" tabindex="0" onclick="${b.id&&items(b.ds).some(x=>x.id===b.id&&x.fit)?`go('fv',{fvd:'${b.ds}',fvi:'${b.id}'})`:`go('week',{week:'${mon(b.ds)}'})`}"><span>${RECL[k][0]}${pr?' 🏅':''}<br><small class="sub">${sd(b.ds)}</small></span><b>${recFmt(k,v)}</b></div>`}).join('')}
+function recCard(){const A=recAll(),Y=today.slice(0,4),RY=recAll(Y),yr=RY.best&&Object.keys(RY.best).length,pr=Object.keys(A.best).length;
+ const yh=`<div class="card"><h3>🗓️ Beste tijden ${Y}</h3>${yr?recRows(RY,A,true)+'<div class="sub" style="font-size:11.5px;margin-top:4px">🏅 = ook je persoonlijk record van alle tijden.</div>':`<div class="sub">Nog geen resultaten in ${Y}. Zodra je dit jaar een training met afstand invult, of een FIT-bestand importeert, verschijnen je beste tijden hier.</div>`}</div>`;
+ const ph=`<div class="card"><h3>🏅 Persoonlijke records (alle tijden)</h3>${pr?recRows(A,A,false):'<div class="sub">Records verschijnen hier zodra je trainingen invult met afstand en hoogtemeters. Snelste 1, 5 en 10 km en het beste vermogen komen uit geïmporteerde FIT-bestanden. Een medaille 🏅 bij een training betekent een nieuw record.</div>'}</div>`;
+ const ys=yrYears().filter(y=>y<Y||allDs().some(d=>d.startsWith(y)));
+ return yh+ph+(ys.length?`<button class="btn big" onclick="go('yr',{yr:'${yrDefault()}'})">🎆 Jaaroverzicht ${yrDefault()}</button>`:'')}
+/* ===== Jaaroverzicht ===== */
+const MNL=['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'];
+const yrYears=()=>[...new Set(allDs().map(d=>d.slice(0,4)))].sort();
+function yrDefault(){const n=new Date();return String(n.getMonth()===0?n.getFullYear()-1:n.getFullYear())}
+function yrData(Y){const ds=allDs().filter(d=>d.startsWith(Y)).sort(),T={},mo=Array(12).fill(0),mm=Array(12).fill(0),act=[];let n=0,min=0,rd=0;
+ ds.forEach(d=>{let a=0;items(d).forEach(x=>{if(!x.done)return;a=1;n++;const t=num(x.time),mi=t>0?t:(estMin(x).m||0);min+=mi;const ty=x.type||'Overig',o=T[ty]=T[ty]||{n:0,km:0,hm:0,min:0};o.n++;o.km+=num(x.km)||0;o.hm+=num(x.hm)||0;o.min+=mi;const m=+d.slice(5,7)-1;mo[m]++;mm[m]+=mi});if(full(d)){rd++;a=1}if(a)act.push(d)});
+ let best=0,run=0,pv=null;act.forEach(d=>{run=pv&&add(pv,1)===d?run+1:1;best=Math.max(best,run);pv=d});
+ let wOk=0,wN=0;for(let m=mon(Y+'-01-01');m<=Y+'-12-31'&&m<=today;m=add(m,7)){const st=weekStats(m);if(st.n>0){wN++;if(st.d/st.n>=.8)wOk++}}
+ const runs=[];ds.forEach(d=>items(d).forEach(x=>{if(x.done&&x.type==='Hardlopen'){const k=num(x.km),t=num(x.time);if(k>0)runs.push({k,t:t>0?t:0,d})}}));
+ const rk=runs.reduce((a,r)=>a+r.k,0),rt=runs.reduce((a,r)=>a+(r.t>0?r.t:0),0),rkt=runs.reduce((a,r)=>a+(r.t>0?r.k:0),0);
+ const RC=Object.keys(S.rc||{}).filter(d=>d.startsWith(Y)).map(d=>rcGet(d)),av=k=>{const v=RC.map(r=>num(r[k])).filter(x=>x>0);return v.length?v.reduce((a,c)=>a+c,0)/v.length:null};
+ const A=recAll(),RY=recAll(Y),prN=Object.entries(A.ev).filter(e=>e[0].startsWith(Y)).reduce((a,e)=>a+e[1].length,0);
+ const e0=Y===today.slice(0,4)?today:Y+'-12-31',W1=Y+'-01-31'<=today?fitWin(Y+'-01-31'):null,W2=fitWin(e0);
+ return{Y,T,mo,mm,n,min,days:act.length,rd,streak:best,wOk,wN,rk,rpace:rkt>0&&rt>0?rt*60/rkt:null,longest:runs.reduce((a,r)=>Math.max(a,r.k),0),RY,A,prN,rcN:RC.length,sc:av('sc'),rhr:av('rhr'),hrv:av('hrv'),W1,W2}}
+const yrH=m=>m>=60?Math.floor(m/60)+' u '+String(Math.round(m%60)).padStart(2,'0')+' min':Math.round(m)+' min';
+function yrText(D){const L=['🎆 Mijn sportjaar '+D.Y+' (Sportmaat)',''];L.push('💪 '+D.n+' trainingen op '+D.days+' dagen, samen '+yrH(D.min));
+ Object.entries(D.T).sort((a,b)=>b[1].min-a[1].min).forEach(([k,o])=>L.push('• '+k+': '+o.n+'x'+(o.km?', '+fk(o.km)+' km':'')+(o.hm?', '+Math.round(o.hm)+' m omhoog':'')));
+ if(D.longest)L.push('🏃 Langste hardloop '+fk(D.longest)+' km'+(D.rpace?', gemiddeld tempo '+mmss(D.rpace)+' /km':''));
+ L.push('🔥 Langste reeks: '+D.streak+' dagen op rij actief');if(D.wN)L.push('📅 '+D.wOk+' van '+D.wN+' weken minstens 80% van het plan gedaan');
+ const ks=Object.keys(RECL).filter(k=>D.RY.best[k]);if(ks.length){L.push('','🗓️ Beste van '+D.Y+':');ks.forEach(k=>L.push('• '+RECL[k][0]+': '+recFmt(k,Math.abs(D.RY.best[k].v))))}
+ if(D.prN)L.push('','🏅 '+D.prN+' nieuwe persoonlijke record'+(D.prN>1?'s':''));return L.join('\n')}
+async function yrShare(Y){const t=yrText(yrData(Y));try{if(navigator.share){await navigator.share({title:'Mijn sportjaar '+Y,text:t});return}}catch(e){if(e&&e.name==='AbortError')return}
+ try{await navigator.clipboard.writeText(t);toast('Tekst gekopieerd. Plak hem in WhatsApp.')}catch(e){prompt('Kopieer deze tekst:',t)}}
+function pYr(){const ys=yrYears(),Y=V.yr&&/^\d{4}$/.test(V.yr)?V.yr:yrDefault(),i=ys.indexOf(Y);
+ const nav=`<div class="nav"><button class="btn" ${i>0?`onclick="V.yr='${ys[i-1]}';render()"`:'disabled'}>← ${i>0?ys[i-1]:''}</button><div>🎆 ${Y}<small>${Y===today.slice(0,4)?'tot nu toe':'jaaroverzicht'}</small></div><button class="btn" ${i>=0&&i<ys.length-1?`onclick="V.yr='${ys[i+1]}';render()"`:'disabled'}>${i>=0&&i<ys.length-1?ys[i+1]:''} →</button></div>`;
+ const D=yrData(Y);
+ if(!D.n&&!D.days)return head('Jaaroverzicht','Je sportjaar in cijfers','fit')+`<div class="body">${nav}<div class="card"><b>Nog niets in ${Y}</b><div class="sub">Vink trainingen af, dan verschijnt hier je overzicht.</div></div></div>`;
+ const big=(v,l)=>`<div><b style="font-size:20px;color:var(--ink);display:block">${v}</b>${l}</div>`;
+ const tys=Object.entries(D.T).sort((a,b)=>b[1].min-a[1].min),mx=Math.max(1,...D.mo);
+ const bars=`<div class="bars">${D.mo.map((v,m)=>`<div class="bc"><div class="bw"><div class="bb ${v===mx&&v>0?'cur':''}" style="height:${Math.round(v/mx*100)}%"></div></div><div class="bl">${MNL[m][0]}</div></div>`).join('')}</div>`;
+ const bm=D.mo.indexOf(mx),ks=Object.keys(RECL).filter(k=>D.RY.best[k]);
+ const fl=[];if(D.W1&&D.W2&&D.W1.vo2!=null&&D.W2.vo2!=null)fl.push(['VO₂max',Math.round(D.W1.vo2)+' → '+Math.round(D.W2.vo2)]);if(D.W2&&D.W2.score!=null)fl.push(['Fitheidsscore',(D.W1&&D.W1.score!=null?D.W1.score+' → ':'')+D.W2.score]);if(D.W1&&D.W2&&D.W1.ftp!=null&&D.W2.ftp!=null)fl.push(['FTP',Math.round(D.W1.ftp)+' → '+Math.round(D.W2.ftp)+' W']);
+ const hl=[];if(D.rcN){hl.push(['Herstelchecks ingevuld',String(D.rcN)]);if(D.sc)hl.push(['Gemiddelde herstelscore',String(Math.round(D.sc))]);if(D.rhr)hl.push(['Gemiddelde rusthartslag',Math.round(D.rhr)+' bpm']);if(D.hrv)hl.push(['Gemiddelde HRV',Math.round(D.hrv)+' ms'])}
+ const rw=a=>a.map(q=>`<div class="row" style="padding:4px 0"><span>${q[0]}</span><b>${q[1]}</b></div>`).join('');
+ return head('Jaaroverzicht','Je sportjaar in cijfers','fit')+`<div class="body">${nav}
+ <div class="card"><h3>💪 ${Y} in cijfers</h3><div class="stat" style="grid-template-columns:1fr 1fr 1fr">${big(D.n,'trainingen')}${big(D.days,'actieve dagen')}${big(yrH(D.min).replace(' min','m'),'getraind')}</div>
+ <div class="sub" style="margin-top:8px">${D.rd?'Routine gedaan op '+D.rd+' dagen. ':''}Langste reeks: ${D.streak} dagen op rij.${D.wN?' In '+D.wOk+' van '+D.wN+' weken haalde je minstens 80% van je plan.':''}</div></div>
+ <div class="card"><h3>🏅 Per sport</h3>${tys.map(([k,o])=>`<div class="row" style="padding:5px 0"><span>${k}<br><small class="sub">${yrH(o.min)}${o.hm?' · '+Math.round(o.hm)+' m omhoog':''}</small></span><b>${o.n}x${o.km?' · '+fk(o.km)+' km':''}</b></div>`).join('')}</div>
+ <div class="card"><h3>📅 Per maand</h3>${bars}<div class="sub">Drukste maand: ${MNL[bm]} (${mx} trainingen).</div></div>
+ ${ks.length||D.longest?`<div class="card"><h3>🗓️ Hoogtepunten ${Y}</h3>${D.longest?`<div class="row" style="padding:4px 0"><span>Hardlopen totaal</span><b>${fk(D.rk)} km</b></div>${D.rpace?`<div class="row" style="padding:4px 0"><span>Gemiddeld tempo</span><b>${mmss(D.rpace)} /km</b></div>`:''}`:''}${recRows(D.RY,D.A,true)}${D.prN?`<div class="sub" style="margin-top:6px">🏅 ${D.prN} nieuwe persoonlijke record${D.prN>1?'s':''} dit jaar. Een 🏅 achter een naam betekent dat het ook je beste ooit is.</div>`:''}</div>`:''}
+ ${fl.length||hl.length?`<div class="card"><h3>❤️ Fitheid en herstel</h3>${rw(fl)}${rw(hl)}<div class="sub" style="font-size:11.5px">Fitheid: stand eind januari en eind van het jaar.</div></div>`:''}
+ <button class="btn p big" onclick="yrShare('${Y}')">📤 Deel mijn jaaroverzicht</button></div>`}
+function yrHome(){const n=new Date(),y=n.getFullYear(),m=n.getMonth(),d=n.getDate();let Y=null;if(m===11&&d===31&&n.getHours()*60+n.getMinutes()>=1439)Y=String(y);else if(m===0)Y=String(y-1);if(!Y||!allDs().some(x=>x.startsWith(Y)))return'';
+ const D=yrData(Y);return`<div class="card" role="button" tabindex="0" style="cursor:pointer;border:1px solid #e0a526" onclick="go('yr',{yr:'${Y}'})"><div class="row" style="margin:0"><span>🎆 <b>Jaaroverzicht ${Y}</b></span><span class="sub">bekijken ›</span></div><div class="sub" style="font-size:12px">${D.n} trainingen op ${D.days} dagen, samen ${yrH(D.min)}. Tik voor je hele jaar en je beste tijden.</div></div>`}
+(()=>{const nx=new Date(),t=new Date(nx.getFullYear(),11,31,23,59,0).getTime()-nx.getTime();if(t>0&&t<2147483000)setTimeout(()=>{try{render();toast('🎆 Je jaaroverzicht '+new Date().getFullYear()+' staat klaar',()=>go('yr',{yr:String(new Date().getFullYear())}),'Bekijken',60000)}catch(e){}},t+500)})();
 /* --- zones per sport --- */
 const bstV=(A,i)=>{const b=A&&A.bst;if(!b)return 0;return num(Array.isArray(b)?b[i]:b[['k1','k5','k10'][i]])||0};
 function tpaceRuns(days){const o=[];for(let i=0;i<days;i++)items(add(today,-i)).forEach(x=>{if(!x.done||x.type!=='Hardlopen')return;const km=num(x.km),mn=num(x.time);if(!(km>=2&&mn>=10))return;let p=mn*60/km;if(p<195||p>600)return;const hm=num(x.hm)||0;if(hm>0)p*=1-.03*Math.min(hm/km/10,3);o.push({p,km,x})});return o}
@@ -1633,9 +1682,9 @@ async function shareCheck(){try{if(!/[?&]shared=/.test(location.search))return;c
  for(const k of ks){const r=await c.match(k),b=await r.blob();let nm='training.fit';try{nm=decodeURIComponent(k.url.split('/').pop().replace(/^\d+-/,''))}catch(e){}fs.push(new File([b],nm));await c.delete(k)}
  try{history.replaceState(null,'',location.pathname)}catch(e){}if(fs.length){go('fit');fitImportNew({files:fs,value:''})}}catch(e){}}
 setTimeout(shareCheck,700);
-const HOMEK=[['greet','👋 Begroeting'],['today','📅 Vandaag'],['trip','🧭 Tocht naar de Lofoten'],['buddy','🤝 Maatje'],['wr','📊 Weekterugblik'],['rc','🫶 Herstelcheck'],['ready','⚡ Paraatheid'],['miss','⏭️ Gemiste training'],['coach','🧑‍🏫 Trainer'],['fit','💪 Fitheid'],['streak','🔥 Reeks'],['event','🏁 Evenement'],['season','🏅 Seizoensuitdaging'],['shoe','👟 Schoenen'],['goals','🎯 Doelen'],['cal','🗓️ Kalender']];
-const HOMEF={greet:()=>greetCard(),today:()=>todayBlock(),trip:()=>tripCard(),buddy:()=>buddyCard(),wr:()=>wrBanner(),rc:()=>rcCard(),ready:()=>readiCard(),streak:()=>streakCard(),event:()=>eventCard(),miss:()=>missCard(),coach:()=>coachHome(),fit:()=>fitCard(),season:()=>seasCard(),shoe:()=>shoeWarn(),goals:()=>goalHome(),cal:()=>calCard()};
-function homeCfg(){const c=(OP().home||[]).filter(x=>HOMEF[x.k]);HOMEK.forEach(([k])=>{if(!c.some(x=>x.k===k)){const e={k,on:!['season','goals'].includes(k)},AF={fit:'today',ready:'rc',streak:'fit',event:'today'},j=AF[k]?c.findIndex(x=>x.k===AF[k]):-1;if(j>=0)c.splice(j+1,0,e);else c.push(e)}});return c}
+const HOMEK=[['greet','👋 Begroeting'],['today','📅 Vandaag'],['trip','🧭 Tocht naar de Lofoten'],['buddy','🤝 Maatje'],['wr','📊 Weekterugblik'],['rc','🫶 Herstelcheck'],['ready','⚡ Paraatheid'],['miss','⏭️ Gemiste training'],['coach','🧑‍🏫 Trainer'],['fit','💪 Fitheid'],['streak','🔥 Reeks'],['year','🎆 Jaaroverzicht'],['event','🏁 Evenement'],['season','🏅 Seizoensuitdaging'],['shoe','👟 Schoenen'],['goals','🎯 Doelen'],['cal','🗓️ Kalender']];
+const HOMEF={greet:()=>greetCard(),today:()=>todayBlock(),trip:()=>tripCard(),buddy:()=>buddyCard(),wr:()=>wrBanner(),rc:()=>rcCard(),ready:()=>readiCard(),streak:()=>streakCard(),year:()=>yrHome(),event:()=>eventCard(),miss:()=>missCard(),coach:()=>coachHome(),fit:()=>fitCard(),season:()=>seasCard(),shoe:()=>shoeWarn(),goals:()=>goalHome(),cal:()=>calCard()};
+function homeCfg(){const c=(OP().home||[]).filter(x=>HOMEF[x.k]);HOMEK.forEach(([k])=>{if(!c.some(x=>x.k===k)){const e={k,on:!['season','goals'].includes(k)},AF={fit:'today',ready:'rc',streak:'fit',event:'today',year:'greet'},j=AF[k]?c.findIndex(x=>x.k===AF[k]):-1;if(j>=0)c.splice(j+1,0,e);else c.push(e)}});return c}
 function homeHtml(){return homeCfg().filter(x=>x.on).map(x=>{try{return HOMEF[x.k]()}catch(e){return''}}).join('')}
 function homeOff(k){setOpt('home',homeCfg().map(x=>x.k===k?{k,on:false}:x));toast('Verborgen. Terugzetten kan via Meer → Home indelen.')}
 function openHome(){const c=homeCfg(),nm=Object.fromEntries(HOMEK);sheet(`<h3>🏠 Home indelen</h3><div class="sub">Kies welke onderdelen je op Home ziet en in welke volgorde.</div>${c.map((x,i)=>`<div class="row hrow"><label style="margin:0;display:flex;align-items:center;gap:8px"><input type="checkbox" ${x.on?'checked':''} onchange="homeSet(${i},'on',this.checked)">${nm[x.k]}</label><span><button class="btn mini" ${i?'':'disabled'} onclick="homeSet(${i},'up')">↑</button><button class="btn mini" ${i<c.length-1?'':'disabled'} onclick="homeSet(${i},'dn')">↓</button></span></div>`).join('')}<button class="btn big" onclick="setOpt('home',[]);openHome()">Standaard herstellen</button><button class="btn p big" onclick="closeS()">Klaar</button>`)}
@@ -1666,7 +1715,7 @@ let PERX='';
 function periodAuto(){if(S.periodAuto===false||!S.period||!S.period.end||S.period.end>=today)return;let e=S.period.end,g=0;while(e<today&&g++<40)e=addMonths(e,6);S.period={start:S.period.start,end:e};PERX=e}
 /* dagwisseling: een app die 's nachts open bleef toont anders nog gisteren als vandaag */
 (()=>{const chk=()=>{if(!document.hidden&&iso(new Date())!==today&&!document.getElementById('ov'))location.reload()};document.addEventListener('visibilitychange',chk);addEventListener('pageshow',chk);setInterval(chk,60000)})();
-applyTheme();boot();
+applyTheme();boot();(()=>{const dc=()=>{try{if(iso(new Date())!==today&&!document.getElementById('ov'))location.reload()}catch(e){}};document.addEventListener('visibilitychange',()=>{if(!document.hidden)dc()});addEventListener('pageshow',dc);setInterval(dc,60000)})();
 (()=>{const T=['home','week','routine','plan','fit','more'];let x0,y0,ok=false;
  addEventListener('touchstart',e=>{const t=e.touches[0];x0=t.clientX;y0=t.clientY;ok=e.touches.length===1&&!document.getElementById('ov')&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)&&!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'')&&Date.now()>NAVBLK},{passive:true});
  addEventListener('touchend',e=>{if(!ok)return;ok=false;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;
