@@ -235,7 +235,7 @@ const OP=()=>Object.assign({},OPD,S.opt||{});
 function setOpt(k,v){S.opt=Object.assign({},S.opt,{[k]:v});save()}
 const THEMES=[{id:'auto',n:'Automatisch',c1:'#12395a',c2:'#000',tc:'#12395a'},{id:'zee',n:'Zee',c1:'#12395a',c2:'#1d8a76',tc:'#12395a'},{id:'blauw',n:'Blauw',c1:'#163b63',c2:'#347fc4',tc:'#163b63'},{id:'grijs',n:'Grijs',c1:'#3a3f44',c2:'#8aa0ad',tc:'#2b2f33'},{id:'zwart',n:'Zwart',c1:'#000',c2:'#1f9c85',tc:'#000000'},{id:'roze',n:'Roze',c1:'#5a1740',c2:'#e0457b',tc:'#2a0a1d'},{id:'goud',n:'Goud',c1:'#4a3a0c',c2:'#d9a521',tc:'#241c05'},{id:'paars',n:'Paars',c1:'#2d1b5a',c2:'#7b4fd0',tc:'#150d2e'},{id:'rood',n:'Rood',c1:'#5a1414',c2:'#c9302c',tc:'#2a0909'}];
 function applyTheme(){try{let id=OP().theme||'zee';if(id==='auto')id=matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'zwart':'zee';const t=THEMES.find(x=>x.id===id)||THEMES[1];document.documentElement.setAttribute('data-th',t.id);const m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content',t.tc)}catch(e){}}
-const APP_V='v89',DATA_V=6;
+const APP_V='v93',DATA_V=6;
 let S=DEF(),warn=false,SZ=0,lastWarn=0,RTXT='';
 const IDB=(()=>{let db=null;const open=()=>db?Promise.resolve(db):new Promise((res,rej)=>{try{const q=indexedDB.open('sportmaat',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>{db=q.result;res(db)};q.onerror=()=>rej(q.error);q.onblocked=()=>rej(new Error('blocked'))}catch(e){rej(e)}});
  const tx=(m,f)=>open().then(d=>new Promise((res,rej)=>{const t=d.transaction('kv',m),r=f(t.objectStore('kv'));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)}));
@@ -279,6 +279,7 @@ async function boot(){
  try{if(!S.mixFrom){S.mixFrom=today;S.opt=Object.assign({},S.opt,{routine:'rd'})}}catch(e){}
  try{periodAuto()}catch(e){}
  try{const cut=add(today,-60);Object.keys(S.customPlan||{}).forEach(k=>{if(k<cut&&S.customPlan[k].prev)delete S.customPlan[k].prev});if(S.coach&&S.coach.last&&S.coach.last.m!==mon(today))S.coach.last=null}catch(e){}
+ try{fixRepair()}catch(e){}
  if(NOSAVE)setTimeout(failToast,1200);else try{persist()}catch(e){}
  try{applyCT()}catch(e){}render();storageCheck();setTimeout(afterSave,2500);setTimeout(remNotify,3000);if(PERX)setTimeout(()=>toast('📅 Je periode is verlengd tot '+fmt(PERX,{day:'numeric',month:'long',year:'numeric'})+'.',null,null,9000),900)}
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -921,7 +922,7 @@ const CLV={op:['📈','Opbouwen'],gelijk:['➡️','Niveau vasthouden'],rustig:[
 const CRPE={op:'6–7',gelijk:'5–6',rustig:'4–5',herstel:'3–4',voorzichtig:'4–5',blessure:'3–4',afbouw:'4–5',nherstel:'3–4'};
 const rk=(v,ty)=>ty==='Zwemmen'?Math.max(.1,Math.round(v*10)/10):v<20?Math.max(1,Math.round(v*2)/2):ty==='Fietsen'?Math.round(v/5)*5:Math.round(v);
 function scaleDur(d,f,ty){return String(d||'').replace(/(\d+(?:[.,]\d+)?)(\s*[–-]\s*)?(\d+(?:[.,]\d+)?)?(\s*)(km|kilometer|minuten|min|uur|u\b)(?!\/)/gi,(al,a,sep,b,sp,u)=>{const h=/^(uur|u)$/i.test(u),k=/^k/i.test(u),g=x=>String(k?rk(num(x)*f,ty):Math.max(5,Math.round(num(x)*(h?60:1)*f/5)*5)).replace('.',',');return g(a)+(b?(sep||' – ')+g(b):'')+(sp||' ')+(h?'minuten':u)})}
-function nextTr(){for(let i=0;i<8;i++){const ds=add(today,i),L=items(ds).filter(y=>!y.done&&y.id==='t');if(L.length)return{ds,x:L[0]}}return null}
+function nextTr(){for(let i=0;i<8;i++){const ds=add(today,i),L=items(ds).filter(y=>!y.done&&(y.id==='t'||y.src==='trainer'));if(L.length)return{ds,x:L[0]}}return null}
 const isRace=c=>!!c&&(c.race||/🎯|wedstrijd|\brace\b/i.test((c.title||'')+' '+(c.note||'')));
 function cLvToday(ds,E){if(ds!==today||E.sc==null||E.lv==='blessure')return E.lv;return E.sc<=2?'herstel':E.sc<=4&&['op','gelijk'].includes(E.lv)?'rustig':E.lv}
 function cAdvice(ds,x,E){const lv=cLvToday(ds,E),cp=(S.customPlan||{})[ds],ap=cp&&cp.coach;let f=lv===E.lv?E.f:lv==='herstel'?.6:CS().red;if(cp&&!ap)f=Math.min(1,f);let w;
@@ -962,15 +963,15 @@ function coachTab(){const E=coachEval(),m=mon(today),cm=CM(),L=CLV[E.lv],C=S.coa
  ${cm==='uit'?'':`<div class="card"><h3>${L[0]} Deze week: ${L[1]}</h3>${E.R.map(r=>`<div class="sub" style="margin:4px 0">${r}</div>`).join('')}${E.sc!=null?`<div class="sub" style="margin:4px 0">${rcAdv(E.sc)}${rcLbl(today)?' <span style="opacity:.75">('+rcLbl(today)+')</span>':''}</div>`:''}<div class="sub" style="margin-top:8px;font-size:12px">Zwaarte: 3–4 heel rustig · 5–6 rustig, je kunt nog praten · 7–8 pittig · 9–10 alles geven.</div></div>
  <div class="card"><h3>Komende trainingen</h3>${up.join('')||'<div class="sub">Geen geplande trainingen in de komende 7 dagen.</div>'}</div>
  ${cm==='schema'?`<div class="card"><h3>Aanpassingen in je schema</h3>${ch.length?ch.map(d=>{const c=cp[d],b=c.prev||tplFor(d)[(P(d).getDay()+6)%7];return`<div class="sub" style="margin:5px 0"><b>${dn(d)}:</b> ${esc(b.title||b.type)} ${esc(b.dur||'')} → ${ICON[c.type]||''} ${esc(c.title)} ${esc(c.dur||'')}</div>`}).join(''):'<div class="sub">Deze week geen aanpassingen nodig.</div>'}<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn" onclick="coachRe()">Opnieuw berekenen</button>${C.last&&C.last.prev&&C.last.n?`<button class="btn" onclick="coachUndo()">Terugdraaien</button>`:''}</div><div class="sub" style="margin-top:6px">Opbouw nu: ${Math.round((C.mul||1)*100)}% van je basisschema.</div></div>`:''}`}
- ${cm==='uit'?'':loadCard()+predCard()+hrCard()+availCard()}<div class="card"><h3>🎯 Nieuw plan voor een doel</h3><div class="sub">Laat de trainer een opbouwschema maken, bijvoorbeeld 10 km hardlopen of 100 km fietsen op een bepaalde datum.</div><button class="btn p big" onclick="openGen()">Plan laten maken</button>${hasGen()?`<button class="btn big" onclick="delGen()">Trainersplan verwijderen</button>`:''}</div>`}
+ ${cm==='uit'?'':loadCard()+predCard()+hrCard()+availCard()}<div class="card"><h3>🎯 Nieuw plan voor een doel</h3><div class="sub">Laat de trainer een opbouwschema maken, bijvoorbeeld 10 km hardlopen of 100 km fietsen op een bepaalde datum.</div><button class="btn p big" onclick="openGen()">Plan laten maken</button>${(S.events||[]).some(e=>evDays(e)>=28)?`<button class="btn big" onclick="openGenMulti()">🏁 Plan voor al mijn evenementen</button>`:''}${hasGen()?`<button class="btn big" onclick="delGen()">Trainersplan verwijderen</button>`:''}</div>`}
 
 /* doelplan maken */
 const GEN={Hardlopen:{long:'Lange duurloop',e:['Rustige duurloop',.55],q:['Intervallen: 5× 3 min vlot, 2 min rustig',.45],min:3},Fietsen:{long:'Lange rit',e:['Rustige rit',.5],q:['Tempo-rit',.4],min:15},Wandelen:{long:'Lange wandeling',e:['Wandeling',.5],q:['Stevige wandeling',.4],min:4},Zwemmen:{long:'Lange zwemsessie',e:['Rustig zwemmen',.6],q:['Techniek en intervallen',.5],min:.4}};
-const PROG={k5:{n:'5 km',goal:5,peak:6,min:6,max:12,st:3,tp:1,d:[1,3,5],q:['6× 400 m vlot, 200 m rustig','5× 600 m vlot, 300 m rustig','4× 1 km op wedstrijdtempo, 2 min rustig']},
- k10:{n:'10 km',goal:10,peak:11,min:8,max:14,st:5,tp:1,d:[1,3,5],q:['6× 600 m vlot, 300 m rustig','5× 1 km vlot, 2 min rustig','3× 2 km tempo, 3 min rustig']},
- k15:{n:'15 km',goal:15,peak:16,min:10,max:16,st:6,tp:1,d:[1,3,5],q:['5× 1 km vlot, 2 min rustig','3× 2 km tempo, 3 min rustig','Tempoloop: 6 km op wedstrijdtempo']},
- k21:{n:'Halve marathon',goal:21.1,peak:19,min:12,max:18,st:8,tp:2,d:[1,3,5],q:['5× 1 km vlot, 2 min rustig','3× 3 km tempo, 3 min rustig','Tempoloop: 8 km op wedstrijdtempo']},
- k42:{n:'Marathon',goal:42.2,peak:32,min:16,max:22,st:12,tp:2,d:[1,2,4,6],q:['Tempoloop: 6 km iets sneller dan rustig','3× 3 km tempo, 3 min rustig','12 km op marathontempo']}};
+const PROG={k5:{n:'5 km',vp:22,goal:5,peak:6,min:6,max:12,st:3,tp:1,d:[1,3,5],q:['6× 400 m vlot, 200 m rustig','5× 600 m vlot, 300 m rustig','4× 1 km op wedstrijdtempo, 2 min rustig']},
+ k10:{n:'10 km',vp:30,goal:10,peak:11,min:8,max:14,st:5,tp:1,d:[1,3,5],q:['6× 600 m vlot, 300 m rustig','5× 1 km vlot, 2 min rustig','3× 2 km tempo, 3 min rustig']},
+ k15:{n:'15 km',vp:38,goal:15,peak:16,min:10,max:16,st:6,tp:1,d:[1,3,5],q:['5× 1 km vlot, 2 min rustig','3× 2 km tempo, 3 min rustig','Tempoloop: 6 km op wedstrijdtempo']},
+ k21:{n:'Halve marathon',vp:45,goal:21.1,peak:19,min:12,max:18,st:8,tp:2,d:[1,3,5],q:['5× 1 km vlot, 2 min rustig','3× 3 km tempo, 3 min rustig','Tempoloop: 8 km op wedstrijdtempo']},
+ k42:{n:'Marathon',vp:55,goal:42.2,peak:32,min:16,max:22,st:12,tp:2,d:[1,2,4,6],q:['Tempoloop: 6 km iets sneller dan rustig','3× 3 km tempo, 3 min rustig','12 km op marathontempo']}};
 function recentLong(ty){let b=0;for(let i=1;i<=42;i++)items(add(today,-i)).forEach(x=>{if(x.done&&x.type===ty&&plaus(x))b=Math.max(b,num(x.km)||0)});return b||Math.round(best(ty)*.8*2)/2||0}
 function runLevel(){const p=[];let k=0;for(let i=1;i<=56;i++)items(add(today,-i)).forEach(x=>{if(!x.done||x.type!=='Hardlopen'||!plaus(x))return;const km=num(x.km)||0,t=num(x.time)||0;if(i<=28)k+=km;if(km>=2&&t>0)p.push(t/km)});return{long:recentLong('Hardlopen'),pace:p.length?med(p):null,wk:Math.round(k/4*10)/10}}
 function grFor(W,tp,peak,cur){const nb=W-1-tp;if(nb<1)return 9;const nbs=[...Array(nb).keys()].filter(i=>!(i%4===3&&i<nb-2)).length;return nbs>1?Math.pow(peak/cur,1/(nbs-1)):(peak>cur*1.12?9:1)}
@@ -978,7 +979,7 @@ function progWeeks(G,cur){if(!(cur>0))cur=G.st;for(let W=G.min;W<=G.max;W++)if(g
 const qNeed=t=>{let m=t.match(/(\d+)× (\d+) m\b/);if(m)return m[1]*m[2]/1000;m=t.match(/(\d+)× (\d+) km/);if(m)return m[1]*m[2];m=t.match(/(\d+) km/);return m?+m[1]:0};
 const DAYN=['Ma','Di','Wo','Do','Vr','Za','Zo'];
 function openGen(){const lg=recentLong('Hardlopen');
- sheet(`<h3>🎯 Nieuw plan laten maken</h3><label>Programma</label><select id="g_p" onchange="genProg()"><option value="">Eigen doel</option>${Object.keys(PROG).map(k=>`<option value="${k}">${PROG[k].n}${k==='k21'?' (21,1 km)':k==='k42'?' (42,2 km)':''}</option>`).join('')}</select><div id="g_lv"></div><div id="g_own"><label>Sport</label><select id="g_t" onchange="genDef()">${opts(Object.keys(GEN),'Hardlopen')}</select><label>Doelafstand (km)</label><input id="g_k" type="number" step="0.5" inputmode="decimal" value="10"></div><label>Doeldatum</label><input id="g_d" type="date" value="${add(mon(add(today,63)),5)}"><label>Langste afstand die je nu goed aankunt (km)</label><input id="g_l" type="number" step="0.5" inputmode="decimal" value="${lg||''}" placeholder="bijv. 5"><label>Trainingsdagen</label><div class="gd">${DAYN.map((d,i)=>`<label><input type="checkbox" id="g_${i}" ${[1,3,5].includes(i)?'checked':''}>${d}</label>`).join('')}</div><div class="sub">De lange training komt op de laatste gekozen dag van de week. Op de andere dagen blijft je gewone schema staan; staat daar dezelfde sport, dan wordt dat een rustdag.</div><button class="btn p big" onclick="genPrev()">Bekijk plan</button><div id="g_pv"></div><button class="btn big" onclick="closeS()">Annuleren</button>`)}
+ sheet(`<h3>🎯 Nieuw plan laten maken</h3><label>Programma</label><select id="g_p" onchange="genProg()"><option value="">Eigen doel</option>${Object.keys(PROG).map(k=>`<option value="${k}">${PROG[k].n}${k==='k21'?' (21,1 km)':k==='k42'?' (42,2 km)':''}</option>`).join('')}</select><div id="g_lv"></div><div id="g_own"><label>Sport</label><select id="g_t" onchange="genDef()">${opts(Object.keys(GEN),'Hardlopen')}</select><label>Doelafstand (km)</label><input id="g_k" type="number" step="0.5" inputmode="decimal" value="10"></div><label>Doeldatum</label><input id="g_d" type="date" value="${add(mon(add(today,63)),5)}"><label>Langste afstand die je nu goed aankunt (km)</label><input id="g_l" type="number" step="0.5" inputmode="decimal" value="${lg||''}" placeholder="bijv. 5"><label>Trainingsdagen</label><div class="gd">${DAYN.map((d,i)=>`<label><input type="checkbox" id="g_${i}" ${[1,3,5].includes(i)?'checked':''}>${d}</label>`).join('')}</div><div class="sub">De lange training komt op de laatste gekozen dag van de week. Je vaste sportmomenten blijven altijd staan; de trainer voegt alleen toe.</div><button class="btn p big" onclick="genPrev()">Bekijk plan</button><div id="g_pv"></div><button class="btn big" onclick="closeS()">Annuleren</button>`)}
 function genDef(){const t=val('g_t');document.getElementById('g_k').value=t==='Fietsen'?100:t==='Zwemmen'?2:t==='Wandelen'?20:10;document.getElementById('g_l').value=recentLong(t)||''}
 const gS0=()=>P(today).getDay()===1?today:add(mon(today),7);
 function genProg(){const k=val('g_p'),G=PROG[k],o=document.getElementById('g_own'),lv=document.getElementById('g_lv');document.getElementById('g_pv').innerHTML='';
@@ -988,48 +989,187 @@ function genProg(){const k=val('g_p'),G=PROG[k],o=document.getElementById('g_own
  document.getElementById('g_d').value=add(gS0(),7*(W-1)+G.d[G.d.length-1]);
  lv.innerHTML=`<div class="sub" style="background:var(--mint);border-radius:10px;padding:8px 10px;margin:8px 0">📊 <b>Jouw niveau</b> (laatste weken): langste loop ${L.long?fk(L.long)+' km':'nog onbekend'}${L.pace?' · tempo ± '+pace(L.pace)+'/km':''}${L.wk?' · ± '+fk(L.wk)+' km per week':''}.<br>Advies: <b>${W} ${W===1?'week':'weken'}</b>, ${G.d.length} ${G.d.length===1?'dag':'dagen'} per week. De doeldatum is daarop ingesteld; je kunt hem aanpassen.</div>`}
 function gSpeed(ty){const v=[];for(let i=1;i<=56;i++)items(add(today,-i)).forEach(x=>{if(!x.done||x.type!==ty||!plaus(x))return;const km=num(x.km),t=num(x.time);if(km>0&&t>0)v.push(km/t*60)});return v.length>=2?med(v):0}
-function genBuild(){const pk=val('g_p'),PG=PROG[pk],ty=PG?'Hardlopen':val('g_t'),G=GEN[ty],goal=PG?PG.goal:num(val('g_k')),gd=val('g_d'),days=[0,1,2,3,4,5,6].filter(i=>document.getElementById('g_'+i).checked);
+function wkBase(ty){let k=0;for(let i=1;i<=28;i++)items(add(today,-i)).forEach(x=>{if(x.done&&x.type===ty&&plaus(x))k+=num(x.km)||0});return Math.round(k/4*10)/10}
+function genBuild(){const r=genCore({pk:val('g_p'),ty:val('g_t'),goal:num(val('g_k')),gd:val('g_d'),days:[0,1,2,3,4,5,6].filter(i=>document.getElementById('g_'+i).checked),gl:num(val('g_l'))});if(r&&!r.err&&r.fxs)r.warn='🔒 Je vaste sportmomenten blijven staan: '+r.fxs+'.'+(r.warn?'<br>'+r.warn:'');return r}
+const FBK={Hardlopen:6.3,Fietsen:2.5,Wandelen:12,Zwemmen:25},RPEK={Hardlopen:{easy:4,long:5,q:7,race:8},Fietsen:{easy:3,long:4,q:6,race:7},Wandelen:{easy:3,long:3.5,q:4,race:5},Zwemmen:{easy:4,long:4,q:6,race:7}};
+/* ===== Vaste sportmomenten: de trainer past ze nooit aan ===== */
+function fixedOf(ds){const C=S.coach||{},cp=S.customPlan||{},out=[],tr=c=>c&&(c.src==='trainer'||(c.coach&&c.prev&&c.prev.src==='trainer'));let o=cp[ds]||null;
+ if(tr(o))o=(C.gen&&ds in C.gen)?C.gen[ds]:null;while(o&&o.coach)o=o.prev||null;
+ const b=o||(S.swap&&S.swap[ds])||tplFor(ds)[(P(ds).getDay()+6)%7];
+ if(b&&b.type&&b.type!=='Rustdag')out.push({type:b.type,title:b.title||b.type,dur:b.dur||b.note||'',km:b.km});
+ (S.ex[ds]||[]).forEach(e=>{if(e.src!=='trainer'&&e.type)out.push({type:e.type,title:e.title||e.type,dur:e.dur||'',km:e.km})});
+ return out.map(x=>{let m=0;try{m=SIMPLE.includes(x.type)&&!/\d\s*(min|u\b|uur)/i.test(x.dur)?60:(estMin(x).m||0)}catch(e){}return{...x,m:m>0?m:45}})}
+const fixedMin=ds=>fixedOf(ds).reduce((a,x)=>a+x.m,0);
+const fixedLoad=ds=>fixedOf(ds).reduce((a,x)=>a+x.m*(((RPEK[x.type]||{}).easy)||5),0);
+function fixedLine(m){const o=[];for(let d=0;d<7;d++){const L=fixedOf(add(m,d));if(L.length)o.push(DAYN[d]+' '+L.map(x=>esc(x.title).toLowerCase()).join(' + '))}return o.join(' · ')}
+function genCore(o){const pk=o.pk||'',PG=PROG[pk],ty=PG?'Hardlopen':o.ty,G=GEN[ty],goal=PG?PG.goal:o.goal,gd=o.gd,days=o.days,vm=o.vm||[],blk=o.blocked||new Set(),noQ=o.noQ||new Set(),sess=[];
  if(!(goal>0)||!gd)return{err:'Vul een doelafstand en een doeldatum in.'};if(!days.length)return{err:'Kies minstens 1 trainingsdag.'};if(days.length>5)return{err:'Kies maximaal 5 trainingsdagen: rustdagen heb je nodig om sterker te worden.'};
  const s0=gS0(),W=Math.round((P(mon(gd))-P(s0))/6048e5)+1,tp=PG?PG.tp:1;if(gd<=today||W<tp+3)return{err:'Kies een doeldatum minstens '+(tp+3)+' weken vooruit.'};if(W>40)return{err:'Kies een doeldatum binnen 40 weken.'};
- const RL=ty==='Hardlopen'?runLevel():{long:recentLong(ty),pace:null,wk:0},gl=num(val('g_l')),lg=Math.max(gl||0,RL.long||0);
+ const RL=ty==='Hardlopen'?runLevel():{long:recentLong(ty),pace:null,wk:0},gl=o.gl||0,lg=Math.max(gl||0,RL.long||0);
  if(pk==='k21'&&lg<5)return{err:'Voor een halve marathon kun je het best eerst zo’n 5 km aan één stuk lopen. Begin met het programma voor 5 of 10 km.'};
  if(pk==='k42'&&lg<12)return{err:'Voor een marathon kun je het best eerst zo’n 12 km aan één stuk lopen, bijvoorbeeld na het programma voor 15 km of de halve marathon.'};
- const peak=PG?PG.peak:goal*(ty==='Zwemmen'?.9:.85),cur=Math.min(peak,Math.max(gl||(PG?PG.st:goal*.35),PG?2:goal*.3)),nb=W-1-tp,gw=(P(gd).getDay()+6)%7;let warn='';
+ /* tempo's: zelfde drempeltempo als bij Zones (laatste 4 weken trainingen + snelste 5/10 km) */
+ let th=0;if(ty==='Hardlopen'){const T=tpace();if(T&&T.v>0)th=T.v/60;else{const b5=racePred(3,1);th=b5?b5.t5/5*1.07:RL.pace?RL.pace/1.17:0}}
+ const p10=th/1.035,rp=d=>th?p10*Math.pow(d/10,.075)*(d>25?1.03:1):0,
+  qp=t=>/wedstrijdtempo/.test(t)?rp(goal):/marathontempo/.test(t)?rp(42.195):/sneller dan rustig/.test(t)?th*1.22*.94:/tempo/i.test(t)?th*1.03:/\d× (\d+) m\b/.test(t)&&+t.match(/\d× (\d+) m\b/)[1]<=600?th*.94:th*.97;
+ const sp0=ty==='Hardlopen'?0:gSpeed(ty),pvz=(kind,t)=>ty==='Hardlopen'?(th?(kind==='easy'?th*1.22:kind==='long'?th*1.25:qp(t||'')):0):(sp0?sp0*(kind==='easy'?1:kind==='long'?.94:1.08):0),
+  mpk=(kind,t)=>{const v=pvz(kind,t);if(!(v>0))return 0;if(ty==='Hardlopen')return kind==='q'?pvz('easy')*.6+v*.4:v;return 60/(kind==='q'?sp0*.6+v*.4:v)},
+  ptx=v=>ty==='Hardlopen'?pace(v)+'/km':ty==='Zwemmen'?pace(6/v)+'/100 m':fk(Math.round(v*10)/10)+' km/u',
+  info=(kind,km,t)=>{const v=pvz(kind,t),q=mpk(kind,t);if(!(v>0&&q>0))return'';const mi=Math.max(5,Math.round(km*q/5)*5);
+   return' · ± '+mi+' min · '+(kind==='q'?(/tempo/i.test(t||'')?'tempo ':'vlot '):'rustig ')+'± '+ptx(v)},
+  raceInf=km=>{if(ty==='Hardlopen'){if(!th)return'';const v=rp(km);return' · streeftijd ± '+Math.round(km*v)+' min · ± '+pace(v)+'/km'}if(!sp0)return'';return' · streeftijd ± '+Math.round(km/sp0*60)+' min · ± '+ptx(sp0)};
+ /* beschikbare tijd per dag */
+ const MINT=20,avb=d=>{const v=num((OP().avail||[])[d]);return v>0?v:0};let cM=null;const need={},skipD={};
+ const fxWd=[0,1,2,3,4,5,6].map(d=>{const a=[];for(let i=0;i<Math.min(W,12);i++)a.push(fixedMin(add(s0,7*i+d)));a.sort((x,y)=>x-y);return a[a.length>>1]||0}),
+  fxAt=d=>0,dayA=d=>{const b=avb(d);return b?Math.max(1,b-fxAt(d)):0},isFull=d=>{const b=avb(d);return b>0&&b-fxAt(d)<MINT},
+  capK=(d,kind,t)=>{const a=dayA(d),q=mpk(kind,t);return a&&q?a*.92/q:1e9},
+  hasAv=days.every(d=>avb(d)>0),amax=hasAv?Math.max(0,...days.map(d=>isFull(d)?0:dayA(d))):0,wr=[];
+ if(hasAv&&amax<=0)return{err:'Je beschikbare tijd op je gekozen dagen is te kort voor een training (minder dan 20 minuten). Kies andere dagen of geef die dagen meer tijd.',need:days.map(d=>({d,add:MINT,cur:avb(d)}))};
+ const peak0=PG?PG.peak:goal*(ty==='Zwemmen'?.9:.85),capL=amax&&mpk('long')>0?amax*.92/mpk('long'):1e9,peak=Math.max(Math.min(peak0,capL),Math.min(peak0,lg||0)),
+  cur=Math.min(peak,Math.max(gl||(PG?PG.st:goal*.35),PG?2:goal*.3)),nb=W-1-tp,gw=(P(gd).getDay()+6)%7;let warn='';
  const dlw=i=>i%4===3&&i<nb-2,nbs=[...Array(nb).keys()].filter(i=>!dlw(i)).length,gr=nbs>1?Math.pow(peak/cur,1/(nbs-1)):(peak>cur*1.12?9:1);
  if(gr>1.12){let need=W;while(need<52&&grFor(need,tp,peak,cur)>1.11)need++;const sug=add(s0,7*(need-1)+gw);return{err:`Te weinig tijd om veilig op te bouwen: je lange training zou elke week ${Math.round((gr-1)*100)}% langer worden (veilig is ± 10%). Kies een doeldatum vanaf ${fmt(sug,{day:'numeric',month:'long',year:'numeric'})}, of vul een hogere startafstand in als je die echt al aankunt.`}}
  if(PG&&W<PG.min)warn='⚠️ Korter dan het advies van minimaal '+PG.min+' weken voor dit programma.';
+ if(peak<peak0-.5){const lk=Math.round(peak*2)/2;wr.push(`⏳ Je lange training is door je beschikbare tijd (${amax} min op je langste dag) beperkt tot ± ${fk(lk)} km. Voor dit doel is ± ${fk(Math.round(peak0))} km ideaal. ${lk>=peak0*.8?'Dat is nog steeds haalbaar.':'Geef die dag meer tijd als je het doel ontspannen wilt halen.'}`)}
  const L=[];let kk=0,pv=cur;for(let i=0;i<nb;i++){if(dlw(i))L.push({v:pv*.7,h:1,ph:i/nb});else{pv=nbs>1?cur*Math.pow(gr,kk++):peak;L.push({v:pv,ph:i/nb})}}
  if(tp===2)L.push({v:peak*.8,t:1,ph:1},{v:peak*.6,t:1,ph:1});else L.push({v:peak*.7,t:1,ph:1});L.push({v:goal,g:1,ph:1});
- const b5=PG?racePred(3,1):null,p5=b5?b5.t5/5:(RL.pace?RL.pace/1.2:null),rp=d=>p5*5*Math.pow(d/5,1.06)/d,
-  qp=t=>/wedstrijdtempo/.test(t)?rp(goal):/marathontempo/.test(t)?rp(42.195):/sneller dan rustig/.test(t)?p5*1.14:/tempo/i.test(t)?p5*1.06:p5,
-  pz=(k,t)=>p5?' ± '+pace(k==='easy'?p5*1.2:k==='long'?p5*1.25:qp(t||''))+'/km':'';
- const sp0=ty==='Hardlopen'?0:gSpeed(ty),pvz=(kind,t)=>ty==='Hardlopen'?(p5?(kind==='easy'?p5*1.2:kind==='long'?p5*1.25:qp(t||'')):0):(sp0?sp0*(kind==='easy'?1:kind==='long'?.94:1.08):0),
-  ptx=v=>ty==='Hardlopen'?pace(v)+'/km':ty==='Zwemmen'?pace(6/v)+'/100 m':fk(Math.round(v*10)/10)+' km/u',
-  info=(kind,km,t)=>{const v=pvz(kind,t);if(!(v>0))return'';let mi;if(ty==='Hardlopen')mi=km*(kind==='q'?p5*1.2*.6+v*.4:v);else mi=km/(kind==='q'?sp0*.6+v*.4:v)*60;mi=Math.max(5,Math.round(mi/5)*5);
-   return' · ± '+mi+' min · '+(kind==='q'?(/tempo/i.test(t||'')?'tempo ':'vlot '):'rustig ')+'± '+ptx(v)},
-  raceInf=km=>{if(ty==='Hardlopen'){if(!p5)return'';const v=rp(km);return' · streeftijd ± '+Math.round(km*v)+' min · ± '+pace(v)+'/km'}if(!sp0)return'';return' · streeftijd ± '+Math.round(km/sp0*60)+' min · ± '+ptx(sp0)};
- const base=RL.wk>0?RL.wk:(PG?PG.st*1.8:0),plan={},weeks=[];
- L.forEach((w,i)=>{const m=add(s0,7*i),ln=[],wkE=[];let dd=w.g?days.filter(d=>d<gw):days.slice();let ld=w.g?gw:dd[dd.length-1];if(!w.g){const av=d=>{const v=num((OP().avail||[])[d]);return v>0?v:1e9};dd.forEach(d=>{if(av(d)>av(ld))ld=d});dd=dd.filter(d=>d!==ld)}
+ const kOf=g=>g<7.5?'k5':g<12?'k10':g<18?'k15':g<30?'k21':'k42',QP=PG||(ty==='Hardlopen'?PROG[kOf(goal)]:null),qx=QP?(QP===PROG.k5?2:3):0,
+  qWhy=t=>/wedstrijdtempo/.test(t)?'oefenen op je wedstrijdtempo':/marathontempo/.test(t)?'wennen aan marathontempo':/tempo/i.test(t)?'tempo bouwt uithoudingsvermogen':'vlotte stukken maken je sneller',
+  dist=(a,b)=>Math.min((a-b+7)%7,(b-a+7)%7);
+ /* weekvolume: begint bij je laatste 4 weken en groeit max ± 10% per week */
+ const wkB=ty==='Hardlopen'?RL.wk:wkBase(ty),base=wkB>0?wkB:(PG?PG.st*1.8:0),vpk=PG?PG.vp:peak*(ty==='Hardlopen'?2.2:1.6),plan={},weeks=[];let lastT=base*1.1;
+ if(base>0&&th&&wkB>0)wr.unshift(`📊 Startpunt: je liep de laatste 4 weken gemiddeld ± ${fk(wkB)} km per week. Het plan groeit daar rustig vanaf.`);
+ L.forEach((w,i)=>{const m=add(s0,7*i),ln=[],wkE=[];cM=m;let dd=w.g?days.filter(d=>d<gw):days.slice();
+  const dd0=dd.slice();dd=dd.filter(d=>{if(isFull(d)){(skipD[d]=skipD[d]||{full:0,same:0}).full++;need[d]=Math.max(need[d]||0,30);return false}if(fixedOf(add(m,d)).some(x=>x.type===ty)){(skipD[d]=skipD[d]||{full:0,same:0}).same++;return false}return true});
+  if(!w.g&&!dd.length){weeks.push(`<div style="margin:8px 0 2px"><b>Wk ${wk(m)}</b>${w.h?' 🔄':w.t?' 🧘':''}<span class="sub"> · geen ruimte naast je vaste momenten</span></div>`);return}
+  let ld=w.g?gw:dd[dd.length-1];if(!w.g){const av=d=>dayA(d)||1e9;dd.forEach(d=>{if(av(d)>av(ld))ld=d});dd=dd.filter(d=>d!==ld)}
+  const vmw=vm[i]||1,lkm=w.g?0:Math.min(w.v*vmw,capK(ld,'long'));if(!w.g&&lkm<w.v*vmw-.4&&mpk('long')>0)need[ld]=Math.max(need[ld]||0,Math.ceil((w.v*vmw-lkm)*mpk('long')/5)*5);
+  const fxK=(!w.g&&mpk('easy')>0)?[0,1,2,3,4,5,6].reduce((a,d)=>a+fixedOf(add(m,d)).filter(x=>x.type===ty).reduce((b,x)=>b+x.m,0),0)/mpk('easy'):0;let Ti=0;if(!w.g){if(w.h)Ti=Math.max(lkm*1.4,lastT*.75);else if(w.t)Ti=Math.max(lkm*1.4,lastT*(w.v/peak)*.9);else{Ti=Math.min(vpk,Math.max(base*Math.pow(1.1,i+1),lkm*(wkB>0?1.4:1.6)));lastT=Ti}}const oT=Math.max(0,Ti-lkm-fxK)*vmw;
+  if(!w.g&&base>0&&G.min>0){const nn=Math.max(1,Math.min(dd.length,Math.round(oT/G.min)));if(nn<dd.length)dd=dd.slice(0,nn)}
+  const nO=dd.length,qs=QP?QP.q:[G.q[0]],qi0=QP?(w.ph<.34?0:w.ph<.67?1:2):0;let qDay=-1,qt0='';
+  if(!w.h&&!w.g&&nO>=2){const cd=dd.filter(d=>dist(d,ld)>=2&&!noQ.has(add(m,d))&&!fixedOf(add(m,d)).some(x=>x.m>=45)).sort((a,b)=>dist(b,ld)-dist(a,ld)||a-b);
+   if(cd.length){qDay=cd[0];if(w.t&&QP)qt0='Kort tempo: 3× 1 km op wedstrijdtempo, 2 min rustig';else {const lad=[...qs.slice(0,qi0+1).reverse(),...(ty==='Hardlopen'?['5× 1 km vlot, 2 min rustig','6× 400 m vlot, 200 m rustig','Tempoloop: 3 km iets sneller dan rustig']:[])];for(const t of lad){if(capK(qDay,'q',t)>=qNeed(t)+qx&&oT>=qNeed(t)+qx+G.min*(nO-1)){qt0=t;break}}}}}
+  const canQ=!!qt0;
   for(let d=0;d<7;d++){const ds=add(m,d);if(ds<today)continue;let e=null;
-   if(d===ld)e=w.g?{type:ty,title:'🎯 '+(PG?PG.n:'Doel: '+fk(goal)+' km'),dur:fk(goal)+' km'+raceInf(goal),race:1}:{type:ty,title:G.long,v:w.v,lg:1,kind:'long',note:w.h?'Herstelweek':w.t?'Rustiger week voor je doel':''};
-   else if(dd.includes(d)){const k=dd.indexOf(d),isQ=dd.length>=2&&k===0&&!w.h&&!w.g;let v=Math.max(G.min,(w.g?peak*.2:w.v*(isQ?(PG?.6:G.q[1]):(PG?.65:G.e[1]))));if(PG)v=Math.min(v,13);const qt=isQ&&PG?(w.t?'Kort tempo: 3× 1 km op wedstrijdtempo, 2 min rustig':PG.q[w.ph<.34?0:w.ph<.67?1:2]):'';if(qt)v=Math.max(v,qNeed(qt)+(pk==='k5'?2:3));if(!w.g)v=Math.min(v,Math.max(w.v,G.min));
-    e=isQ?{type:ty,title:qt||G.q[0],v,kind:'q',qt:qt||G.q[0],note:w.t?'Rustiger week voor je doel':''}:{type:ty,title:G.e[0],v,kind:'easy',note:w.h?'Herstelweek':''}}
-   else if(items(ds).some(y=>y.type===ty&&!y.done&&y.id==='t')&&(!w.g||d!==gw))e={type:'Rustdag',title:'Rustdag',dur:''};
-   if(w.g&&d>gw&&items(ds).some(y=>y.type===ty&&y.id==='t'))e={type:'Rustdag',title:'Rustdag',dur:''};
+   if(blk.has(ds)&&!(w.g&&d===gw))continue;
+   if(d===ld)e=w.g?{type:ty,title:'🎯 '+(PG?PG.n:'Doel: '+fk(goal)+' km'),dur:fk(goal)+' km'+raceInf(goal),race:1}:{type:ty,title:G.long,v:lkm,lg:1,kind:'long',why:'duurvermogen: elke week iets verder',note:w.h?'Herstelweek':w.t?'Rustiger week voor je doel':lkm<w.v*vmw-.4?'Korter door je beschikbare tijd':''};
+   else if(dd.includes(d)){const k=dd.indexOf(d),isQ=canQ&&d===qDay;let v,kind=isQ?'q':'easy',t=isQ?qt0:'';
+    if(w.g)v=Math.max(G.min,peak*.2);else if(isQ){v=Math.max(qNeed(t)+qx,oT*.45);if(PG&&!w.t)v=Math.min(v,13)}else{const nE=nO-(canQ?1:0),rest=oT-(canQ?Math.max(qNeed(qt0)+qx,oT*.45):0);v=Math.max(G.min,rest/Math.max(1,nE));if(PG)v=Math.min(v,Math.max(13,peak*.45));if(lkm>0)v=Math.min(v,Math.max(G.min,lkm*(w.h||w.t?.6:.65)))}
+    let cap=capK(d,kind,t);if(isQ&&cap<qNeed(t)+2){kind='easy';t='';isQ&&(v=Math.max(G.min,Math.min(v,capK(d,'easy'))));}
+    const v0=v;v=Math.min(v,capK(d,kind,t));if(v<v0-.4&&mpk(kind,t)>0)need[d]=Math.max(need[d]||0,Math.ceil((v0-v)*mpk(kind,t)/5)*5);
+    e=kind==='q'?{type:ty,title:t,v,kind:'q',qt:t,why:qWhy(t),note:w.t?'Rustiger week voor je doel':v<v0-.4?'Korter door je beschikbare tijd':''}:{type:ty,title:G.e[0],v,kind:'easy',why:'rustig: je kunt nog praten',note:w.h?'Herstelweek':v<v0-.4?'Korter door je beschikbare tijd':''}}
    if(e){e.src='trainer';if(PG)e.prog=pk;plan[ds]=e;wkE.push([d,e])}}
-  if(base>0&&!w.g){const tot=wkE.reduce((a,[,e])=>a+(e.v||0),0),cap=base*Math.pow(1.1,i+1),oth=wkE.filter(([,e])=>e.v&&!e.lg),os=oth.reduce((a,[,e])=>a+e.v,0);if(tot>cap&&os>0){const f=Math.max(0,(cap-(tot-os))/os);oth.forEach(([,e])=>{e.v=Math.max(G.min,e.kind==='q'&&PG?Math.min(e.v,qNeed(e.qt)+(pk==='k5'?2:3)):0,e.v*f)})}}
-  let wt=0;wkE.forEach(([d,e])=>{if(e.v!=null){const km=rk(e.v,ty);wt+=km;e.dur=fk(km)+' km'+(e.kind==='q'?' totaal':'')+info(e.kind,km,e.qt)}else if(e.race)wt+=goal;delete e.v;delete e.rest;delete e.lg;delete e.kind;delete e.qt;if(e.type!=='Rustdag')ln.push('<div class="sub" style="margin:2px 0 2px 6px"><b>'+DAYN[d]+' '+sd(add(m,d))+'</b> · '+esc(e.title)+'<br>'+esc(e.dur)+(e.note?' · '+esc(e.note):'')+'</div>')});
+  let wt=0;wkE.forEach(([d,e])=>{if(e.v!=null){const km=rk(e.v,ty);wt+=km;e.dur=fk(km)+' km'+(e.kind==='q'?' totaal':'')+info(e.kind,km,e.qt)+(e.why&&!e.note?' · 💡 '+e.why:'');sess.push({ds:add(m,d),ty,km,kind:e.kind,mi:km*(mpk(e.kind,e.qt)||FBK[ty]||6)})}else if(e.race){wt+=goal;sess.push({ds:add(m,d),ty,km:goal,kind:'race',mi:goal*(ty==='Hardlopen'&&th?rp(goal):sp0?60/sp0:FBK[ty]||6)})}delete e.v;delete e.rest;delete e.lg;delete e.kind;delete e.qt;delete e.why;if(e.type!=='Rustdag')ln.push('<div class="sub" style="margin:2px 0 2px 6px"><b>'+DAYN[d]+' '+sd(add(m,d))+'</b> · '+esc(e.title)+'<br>'+esc(e.dur)+(e.note?' · '+esc(e.note):'')+'</div>')});
   weeks.push(`<div style="margin:8px 0 2px"><b>Wk ${wk(m)}</b>${w.h?' 🔄':w.t?' 🧘':w.g?' 🎯':''}<span class="sub"> · totaal ${fk(wt)} km</span>${ln.join('')}</div>`)});
- return{plan,weeks,warn,ty,goal,gd,name:PG?PG.n:fk(goal)+' km'}}
-function genPrev(){const r=genBuild(),o=document.getElementById('g_pv');if(r.err){o.innerHTML=`<div class="sub" style="color:#c0392b;margin:8px 0">${r.err}</div>`;return}
- o.innerHTML=`<div class="card" style="margin:10px 0"><b>${ICON[r.ty]} ${r.name} op ${fmt(r.gd,{day:'numeric',month:'long',year:'numeric'})}</b>${r.warn?`<div class="sub" style="margin:6px 0">${r.warn}</div>`:''}${r.weeks.join('')}<div class="sub" style="margin-top:6px;font-size:11px">🔄 herstelweek · 🧘 rustiger week voor je doel · 🎯 doelweek. Tijd en tempo zijn een schatting op basis van je recente trainingen. De trainer past ze aan als je sneller of trager wordt.</div></div><button class="btn p big" onclick="genApply()">Plan toepassen</button>`}
-function genApply(){const r=genBuild();if(r.err)return;const C=S.coach=Object.assign({},S.coach),cp=Object.assign({},S.customPlan),gp={};
+ const nk=Object.keys(need).map(Number).sort((a,b)=>a-b),sk=Object.keys(skipD).map(Number).sort((a,b)=>a-b);
+ const nw=nk.filter(d=>!(skipD[d]&&skipD[d].full));if(nw.length)wr.push('⏳ Op '+nw.map(d=>DAYN[d].toLowerCase()+' (± '+need[d]+' min meer)').join(', ')+' is je beschikbare tijd te krap voor het ideale schema. Ik heb die trainingen korter gemaakt. Advies: maak daar tijd vrij of kies een extra trainingsdag.');
+ sk.forEach(d=>{const q=skipD[d];if(q.full)wr.push('🔒 '+DAYN[d]+' heeft te weinig beschikbare tijd (minder dan 20 minuten): daar plan ik niets bij. Geef die dag meer tijd of kies een andere dag.');else if(q.same)wr.push('🔒 Op '+DAYN[d].toLowerCase()+' heb je al een vaste '+ty.toLowerCase()+'training: die blijft staan en telt mee.')});
+ return{plan,weeks,warn:[warn,...wr].filter(Boolean).join('<br>'),ty,goal,gd,sess,name:PG?PG.n:fk(goal)+' km',fxs:fixedLine(s0),days,need:nk.map(d=>({d,add:need[d],cur:avb(d)||0}))}}
+function genPrev(){const r=genBuild(),o=document.getElementById('g_pv');if(r.err){o.innerHTML=`<div class="sub" style="color:#c0392b;margin:8px 0">${r.err}</div>${availMini(r.need)}`;return}
+ o.innerHTML=`<div class="card" style="margin:10px 0"><b>${ICON[r.ty]} ${r.name} op ${fmt(r.gd,{day:'numeric',month:'long',year:'numeric'})}</b>${r.warn?`<div class="sub" style="margin:6px 0">${r.warn}</div>`:''}${r.weeks.join('')}<div class="sub" style="margin-top:6px;font-size:11px">🔄 herstelweek · 🧘 rustiger week voor je doel · 🎯 doelweek. Tijd en tempo zijn een schatting op basis van je recente trainingen. De trainer past ze aan als je sneller of trager wordt.</div></div>${availMini(r.need)}<button class="btn p big" onclick="genApply()">Plan toepassen</button>`}
+/* ===== Meerdere evenementen / sporten in één plan ===== */
+const evTy=e=>e.ty&&GEN[e.ty]?e.ty:/fiets|\brit\b|tour|bike|cycl|gran ?fondo/i.test(e.name||'')?'Fietsen':/zwem|swim/i.test(e.name||'')?'Zwemmen':/wandel|walk|tocht|vierdaagse/i.test(e.name||'')?'Wandelen':'Hardlopen';
+const evProg=e=>{const km=num(e.km),K=km>=40?'k42':km>=19?'k21':km>=13?'k15':km>=9?'k10':km>=4.5?'k5':'';return evTy(e)==='Hardlopen'&&K&&Math.abs(km-PROG[K].goal)<=PROG[K].goal*.12?K:''};
+const wkIdx=ds=>Math.round((P(mon(ds))-P(gS0()))/6048e5);
+function loadWk(k){const r={min:0,load:0,km:{},by:{}};for(let i=1+7*k;i<=7*(k+1);i++)items(add(today,-i)).forEach(x=>{if(!x.done)return;const mi=num(x.time)>0?num(x.time):durMin(x),t=x.type||'Overig',b=r.by[t]=r.by[t]||{min:0,km:0,load:0},l=loadOf(x);r.min+=mi;r.load+=l;b.min+=mi;b.km+=num(x.km)||0;b.load+=l});return r}
+function pastWork(){const W=[0,1,2,3].map(loadWk),by={};W.forEach(w=>Object.entries(w.by).forEach(([t,b])=>{const q=by[t]=by[t]||{min:0,km:0,load:0};q.min+=b.min;q.km+=b.km;q.load+=b.load}));return{load:W.reduce((a,w)=>a+w.load,0)/4,by:Object.fromEntries(Object.entries(by).map(([t,b])=>[t,{min:b.min/4,km:b.km/4,load:b.load/4}]))}}
+function genMulti(o){const types=Object.keys(o.days);
+ if(!o.goals.length)return{err:'Kies minstens één evenement.'};
+ const seen={};for(const t of types)for(const d of o.days[t]){if(seen[d])return{err:DAYN[d]+' is voor zowel '+seen[d].toLowerCase()+' als '+t.toLowerCase()+' gekozen. Kies per dag één sport.'};seen[d]=t}
+ const total=types.reduce((a,t)=>a+o.days[t].length,0);if(total>6)return{err:'Kies maximaal 6 trainingsdagen in totaal: rustdagen heb je nodig om sterker te worden.'};
+ const G={},skip=[];o.goals.slice().sort((a,b)=>a.gd<b.gd?-1:1).forEach(g=>{if(!G[g.ty])G[g.ty]=g;else skip.push(g)});
+ for(const t of Object.keys(G))if(!(o.days[t]||[]).length)return{err:'Kies minstens 1 trainingsdag voor '+t.toLowerCase()+'.'};
+ const ts=Object.keys(G),blk={},nq={},vm={};ts.forEach(t=>{blk[t]=new Set();nq[t]=new Set();vm[t]=Array(60).fill(1)});
+ ts.forEach(t=>{const R=G[t].gd;ts.forEach(h=>{if(h===t)return;[-1,0,1].forEach(k=>blk[h].add(add(R,k)));nq[h].add(add(R,-2));const wi=wkIdx(R);if(wi>=0&&wi<60)vm[h][wi]=Math.min(vm[h][wi],.7)})});
+ const PW=pastWork();let Cb=PW.load,cores={};
+ {const fT=new Set(),fo=[0,1,2,3].reduce((a,w)=>a+[0,1,2,3,4,5,6].reduce((q,d)=>q+fixedOf(add(add(gS0(),7*w),d)).filter(x=>!ts.includes(x.type)).reduce((z,x)=>{fT.add(x.type);return z+x.m*(((RPEK[x.type]||{}).easy)||5)},0),0),0)/4,PF=[...fT].reduce((a,t)=>a+((PW.by[t]||{}).load||0),0);if(fo>PF)Cb+=fo-PF}
+ for(let it=0;it<10;it++){cores={};for(const t of ts){const g=G[t],r=genCore({pk:g.pk,ty:t,goal:g.goal,gd:g.gd,days:o.days[t],gl:g.gl,vm:vm[t],blocked:blk[t],noQ:nq[t]});if(r.err)return{err:(g.name?g.name+': ':'')+r.err};cores[t]=r}
+  if(!(Cb>0))break;const Lw={},Lt={};ts.forEach(t=>cores[t].sess.forEach(s=>{const wi=wkIdx(s.ds),l=s.mi*((RPEK[t]||RPEK.Hardlopen)[s.kind]||5);Lw[wi]=(Lw[wi]||0)+l;(Lt[t]=Lt[t]||{})[wi]=(Lt[t][wi]||0)+l}));
+  const FLw=wi=>[0,1,2,3,4,5,6].reduce((a,d)=>a+fixedLoad(add(add(gS0(),7*wi),d)),0);Object.keys(Lw).forEach(k=>{Lw[k]+=FLw(+k)});
+  let ch=false;Object.keys(Lw).map(Number).sort((a,b)=>a-b).forEach(wi=>{const A=Cb*Math.pow(1.12,wi+1);let ex=Lw[wi]-A;if(ex<=A*.03)return;const ws=add(gS0(),7*wi),act=ts.filter(t=>G[t].gd>=ws),pr=act.sort((a,b)=>G[a].gd<G[b].gd?-1:1)[0];
+   const sec=act.filter(t=>t!==pr),Ls=sec.reduce((a,t)=>a+((Lt[t]||{})[wi]||0),0);
+   if(Ls>0)sec.forEach(t=>{const lt=(Lt[t]||{})[wi]||0,cut=Math.min(ex,Ls)*lt/Ls,n=Math.max(.45,vm[t][wi]*(1-cut/lt));if(n<vm[t][wi]-.02){ex-=vm[t][wi]*lt/Math.max(vm[t][wi],.01)-n*lt/Math.max(vm[t][wi],.01);vm[t][wi]=n;ch=true}});
+   if(ex>A*.03&&pr&&wkIdx(G[pr].gd)!==wi){const lp=(Lt[pr]||{})[wi]||0;if(lp>0){const n=Math.max(.7,vm[pr][wi]*(1-Math.min(ex,lp*.35)/lp));if(n<vm[pr][wi]-.02){vm[pr][wi]=n;ch=true}}}});
+  if(!ch)break}
+ const rest=[],real=[],races=[];ts.forEach(t=>Object.entries(cores[t].plan).forEach(([ds,e])=>(e.type==='Rustdag'?rest:e.race?races:real).push([ds,e])));const plan={};[...rest,...real,...races].forEach(([ds,e])=>plan[ds]=e);
+ const wl={},wkm={},FLw2=wi=>[0,1,2,3,4,5,6].reduce((a,d)=>a+fixedLoad(add(add(gS0(),7*wi),d)),0);ts.forEach(t=>cores[t].sess.forEach(s=>{const wi=wkIdx(s.ds),l=s.mi*((RPEK[t]||RPEK.Hardlopen)[s.kind]||5);if(!(wi in wl))wl[wi]=FLw2(wi);wl[wi]+=l;(wkm[wi]=wkm[wi]||{})[t]=((wkm[wi]||{})[t]||0)+s.km}));
+ const byW={};Object.keys(plan).filter(ds=>plan[ds].type!=='Rustdag').sort().forEach(ds=>(byW[mon(ds)]=byW[mon(ds)]||[]).push(ds));
+ let peak={l:0,w:''};const weeks=Object.keys(byW).sort().map(m=>{const wi=wkIdx(m),l=Math.round(wl[wi]||0);if(l>peak.l)peak={l,w:'Wk '+wk(m)};const rc=Object.keys(G).some(t=>mon(G[t].gd)===m);
+  return`<div style="margin:8px 0 2px"><b>Wk ${wk(m)}</b>${rc?' 🎯':''}<span class="sub"> · ${ts.map(t=>(wkm[wi]||{})[t]?(ICON[t]||'')+' '+fk(Math.round((wkm[wi][t])*10)/10)+' km':'').filter(Boolean).join(' · ')} · belasting ${l.toLocaleString('nl-NL')}${Cb>0?' ('+(l>=Cb?'+':'')+Math.round((l/Cb-1)*100)+'% t.o.v. nu)':''}</span>${byW[m].map(ds=>{const e=plan[ds];return'<div class="sub" style="margin:2px 0 2px 6px"><b>'+DAYN[(P(ds).getDay()+6)%7]+' '+sd(ds)+'</b> · '+(ICON[e.type]||'')+' '+esc(e.title)+'<br>'+esc(e.dur)+(e.note?' · '+esc(e.note):'')+'</div>'}).join('')}</div>`});
+ const pbt=Object.entries(PW.by).filter(([t])=>GEN[t]).map(([t,b])=>(ICON[t]||'')+' '+fk(Math.round(b.km*10)/10)+' km en '+Math.round(b.min)+' min per week').join(' · ');
+ const fxs=fixedLine(gS0()),nm={};ts.forEach(t=>(cores[t].need||[]).forEach(n=>{nm[n.d]=Math.max(nm[n.d]||0,n.add)}));
+ const warn=[fxs?'🔒 <b>Vaste sportmomenten</b> blijven ongewijzigd en tellen mee in de belasting: '+fxs+'.':'',`📊 <b>Verrichte arbeid</b> (laatste 4 weken, gemiddeld per week): ${pbt||'nog geen trainingen'}${Cb>0?' · belasting '+Math.round(Cb).toLocaleString('nl-NL'):''}.`,Cb>0?`📈 <b>Te verrichten arbeid:</b> piek ${peak.l.toLocaleString('nl-NL')} in ${peak.w} (${Math.round(peak.l/Cb*100)}% van nu). De trainer houdt de groei per week rond de 12%.`:'',...ts.map(t=>cores[t].warn?(ICON[t]||'')+' '+cores[t].warn:''),skip.length?'ℹ️ Meerdere evenementen van dezelfde sport: het plan richt zich op de eerstvolgende ('+skip.map(g=>esc(g.name||'')).join(', ')+' volgt daarna in een nieuw plan).':''].filter(Boolean).join('<br>');
+ return{plan,weeks,warn,sess:ts.flatMap(t=>cores[t].sess),goals:ts.map(t=>G[t]),daysBy:o.days,need:Object.keys(nm).map(d=>({d:+d,add:nm[d],cur:num((OP().avail||[])[d])||0}))}}
+let GMR=null;
+const gmPref={Hardlopen:[1,3,5,0],Fietsen:[2,6,4],Zwemmen:[4,0],Wandelen:[0,6]};
+function gmSel(){return evList().filter(e=>{const c=document.getElementById('gm_e_'+e.id);return c&&c.checked})}
+function gmDays(){const el=document.getElementById('gm_days');if(!el)return;const ts=[...new Set(gmSel().map(evTy))],old={};document.querySelectorAll('#gm_days input[type=checkbox]').forEach(c=>old[c.id]=c.checked);const used=new Set();
+ el.innerHTML=ts.map(t=>{const has=[0,1,2,3,4,5,6].some(i=>('gm_'+t+'_'+i) in old);const def=new Set();if(!has){for(const d of gmPref[t]||[]){if(!used.has(d)&&def.size<(t==='Hardlopen'?3:2)){def.add(d)}}def.forEach(d=>used.add(d))}
+  return`<label>${ICON[t]} Trainingsdagen ${t.toLowerCase()}</label><div class="gd">${DAYN.map((d,i)=>{const id='gm_'+t+'_'+i,on=has?old[id]:def.has(i);return`<label><input type="checkbox" id="${id}" ${on?'checked':''}>${d}</label>`}).join('')}</div>`}).join('')}
+function openGenMulti(){const L=evList().filter(e=>evDays(e)>=28);if(!L.length){toast('Zet eerst evenementen op de kalender (minstens 4 weken vooruit).');return}
+ sheet(`<h3>🏁 Plan voor al mijn evenementen</h3><div class="sub">De trainer maakt één schema voor alle gekozen evenementen. Het houdt rekening met wat je de laatste 4 weken deed, de beschikbare tijd per dag en de totale belasting van al je sporten.</div>
+ ${L.map(e=>`<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="gm_e_${e.id}" checked onchange="gmDays()"><span>${ICON[evTy(e)]||''} ${esc(e.name)}<br><small class="sub">${sd(e.ds)}${num(e.km)?' · '+fk(num(e.km))+' km':''}</small></span></label>`).join('')}
+ <div id="gm_days"></div><div class="sub">Kies per sport andere dagen. De lange training komt op de dag met de meeste beschikbare tijd. Een andere sport krijgt rond een wedstrijd een rustdag ervoor en erna.</div>
+ <button class="btn p big" onclick="gmPrev()">Bekijk plan</button><div id="gm_pv"></div><button class="btn big" onclick="closeS()">Annuleren</button>`);gmDays()}
+function gmCalc(E,daysOf){const days={},goals=[];
+ for(const e of E){const t=evTy(e),km=num(e.km),pk=evProg(e);if(!pk&&!(km>0))return{err:`Geef bij “${esc(e.name)}” een afstand: open Evenementen en voeg hem opnieuw toe met afstand.`};
+  days[t]=daysOf(t);goals.push({id:e.id,ty:t,pk,goal:km,gd:e.ds,name:e.name,gl:recentLong(t)||0})}
+ return genMulti({goals,days})}
+function gmHtml(r){return`<div class="card" style="margin:10px 0"><div class="sub" style="margin:0 0 6px">${r.warn}</div>${r.weeks.join('')}<div class="sub" style="margin-top:6px;font-size:11px">Belasting = minuten × inspanning, zoals in je Trainer-overzicht. Tijden en tempo's zijn een schatting en worden bijgesteld als je sneller of trager wordt.</div></div>${availMini(r.need)}<button class="btn p big" onclick="genApply(GMR)">Plan toepassen</button>`}
+function gmPrev(){const o=document.getElementById('gm_pv'),E=gmSel(),r=gmCalc(E,t=>[0,1,2,3,4,5,6].filter(i=>{const c=document.getElementById('gm_'+t+'_'+i);return c&&c.checked}));GMR=r;
+ if(r.err){o.innerHTML=`<div class="sub" style="color:#c0392b;margin:8px 0">${r.err}</div>${availMini(r.need)}`;return}
+ o.innerHTML=gmHtml(r)}
+/* herstel: oudere trainerplannen die een vast sportmoment hadden overschreven */
+let FXR=0;
+function fixRepair(){if(FXR)return;FXR=1;try{const C=S.coach||{},cp=S.customPlan||{},ncp=Object.assign({},cp),nex=Object.assign({},S.ex);let n=0;
+ Object.keys(cp).forEach(ds=>{const c=cp[ds];if(ds<today||!c||c.src!=='trainer'||c.coach||(S.td[ds]||{}).done)return;
+  const orig=C.gen&&ds in C.gen?C.gen[ds]:null,b=orig||(S.swap&&S.swap[ds])||tplFor(ds)[(P(ds).getDay()+6)%7];if(!b||!b.type||b.type==='Rustdag')return;
+  const exF=(S.ex[ds]||[]).filter(e=>e.src!=='trainer');
+  if(orig)ncp[ds]=orig;else delete ncp[ds];
+  if(c.type!=='Rustdag'&&(c.race||b.type!==c.type)&&!exF.some(e=>e.type===c.type&&!c.race))nex[ds]=[...(nex[ds]||[]),Object.assign({},c,{id:'g'+ds.replace(/-/g,'')+'r',done:false,km:''})];n++});
+ if(n){S.customPlan=ncp;if(!Object.keys(ncp).length)delete S.customPlan;S.ex=nex;persist();setTimeout(()=>{try{toast('🔒 '+n+' vast'+(n>1?'e':'')+' sportmoment'+(n>1?'en':'')+' hersteld: de trainer had '+(n>1?'ze':'het')+' overschreven. Maak je plan opnieuw voor een schema dat ze respecteert.',null,null,12000)}catch(e){}},1500)}}catch(e){}}
+/* tijd vrijmaken */
+function availMini(need){if(!need||!need.length)return'';return`<div class="card" style="margin:8px 0"><b>⏳ Tijd vrijmaken?</b><div class="sub">Voor het ideale schema ontbreekt tijd op deze dagen. Pas de minuten aan en bereken opnieuw, of laat het zo.</div><div class="avg">${need.map(n=>`<label>${DAYN[n.d]}<input type="number" inputmode="numeric" value="${n.cur||''}" placeholder="min" onchange="setAvail(${n.d},this.value)"></label>`).join('')}</div><div class="sub">Advies: ${need.map(n=>DAYN[n.d].toLowerCase()+' ± '+n.add+' min extra').join(', ')}.</div><button class="btn big" onclick="reRun()">🔄 Opnieuw berekenen</button></div>`}
+function reRun(){if(document.getElementById('gm_pv'))gmPrev();else if(document.getElementById('g_pv'))genPrev();else if(PROP)evPropose(PROP.up,PROP.title,PROP.intro,PROP.later)}
+/* na een evenement: voorstel voor een nieuw plan */
+function postEvInfo(){const C=S.coach||{},ev=evList(),past=ev.filter(e=>{const d=evDays(e);return d<0&&d>=-35}).pop();if(!past||C.pdis===past.id)return null;
+ const pl=(C.plan&&C.plan.evs)||[];if(!pl.includes(past.id))return null;
+ const up=ev.filter(e=>evDays(e)>=28);if(!up.length)return null;if(up.every(e=>pl.includes(e.id))&&hasGen())return null;return{past,up}}
+function postEvCard(){const I=postEvInfo();if(!I)return'';
+ return`<div class="card" style="border:1px solid #1d8a76"><div class="row" style="margin:0"><span>🏁 <b>${esc(I.past.name)}</b> is geweest!</span></div><div class="sub" style="font-size:12px;margin-top:3px">Goed gedaan. Zal ik een nieuw plan maken voor ${I.up.slice(0,2).map(e=>esc(e.name)).join(' en ')}? Ik gebruik je vorige trainingsdagen, je vaste sportmomenten en je laatste 4 weken.</div><button class="btn mini p" style="margin:6px 6px 0 0" onclick="postEvPlan()">🎯 Voorstel bekijken</button><button class="btn mini" style="margin:6px 0 0" onclick="postEvLater()">Later</button></div>`}
+function postEvLater(){const I=postEvInfo();if(!I)return;S.coach=Object.assign({},S.coach,{pdis:I.past.id});save();render()}
+let PROP=null;
+function evPropose(up,title,intro,later){PROP={up,title,intro,later};const C=S.coach||{},db=(C.plan&&C.plan.days)||{},types=[...new Set(up.map(evTy))],used=new Set(),dd={};
+  types.forEach(t=>{if(db[t]&&db[t].length&&!db[t].some(d=>used.has(d))){dd[t]=db[t].slice();db[t].forEach(d=>used.add(d))}});
+  types.forEach(t=>{if(dd[t])return;dd[t]=[];for(const d of gmPref[t]||[1,3,5])if(!used.has(d)&&dd[t].length<(t==='Hardlopen'?3:2)){dd[t].push(d);used.add(d)}for(let d=0;d<7&&dd[t].length<2;d++)if(!used.has(d)){dd[t].push(d);used.add(d)}});
+  const r=gmCalc(up,t=>dd[t]);GMR=r;
+ sheet(`<h3>${title}</h3><div class="sub">${intro}</div>${r.err?`<div class="sub" style="color:#c0392b;margin:8px 0">${r.err}</div>${availMini(r.need)}`:gmHtml(r)}<button class="btn big" onclick="closeS();openGenMulti()">Dagen of evenementen aanpassen</button><button class="btn big" onclick="${later};closeS()">Later</button>`)}
+function postEvPlan(){const I=postEvInfo();if(!I)return;evPropose(I.up,'🎯 Nieuw plan na '+esc(I.past.name),'Voorstel voor '+I.up.map(e=>esc(e.name)).join(', ')+'. Je vaste sportmomenten blijven staan en ik plan alleen in je beschikbare tijd.','postEvLater()')}
+/* plan bijstellen als je achterloopt of je tempo verandert */
+function trnStats(){let tot=0,dn=0;for(let i=1;i<=14;i++){const ds=add(today,-i),cp=(S.customPlan||{})[ds];items(ds).forEach(x=>{const tr=x.src==='trainer'||(x.id==='t'&&cp&&(cp.src==='trainer'||(cp.coach&&cp.prev&&cp.prev.src==='trainer')));if(!tr||x.type==='Rustdag')return;tot++;if(x.done)dn++})}return{tot,dn}}
+function adjInfo(){const C=S.coach||{},P0=C.plan;if(!P0||!(P0.evs||[]).length||(P0.at||'')>add(today,-7)||(C.radj&&C.radj>add(today,-7)))return null;
+ const up=evList().filter(e=>P0.evs.includes(e.id)&&evDays(e)>=28);if(!up.length)return null;const st=trnStats();let why='';
+ if(st.tot>=3&&st.dn/st.tot<.6)why='Je deed '+st.dn+' van de '+st.tot+' geplande trainingen van de laatste 2 weken.';
+ else{let T=null;try{T=tpace()}catch(e){}if(T&&T.v>0&&P0.th>0&&Math.abs(T.v/P0.th-1)>.04)why=T.v<P0.th?'Je tempo is sneller geworden dan bij het plan.':'Je tempo is trager dan bij het plan.'}
+ return why?{up,why}:null}
+function adjCard(){const I=adjInfo();if(!I)return'';return`<div class="card" style="border:1px solid #e0a526"><div class="row" style="margin:0"><span>🧑‍🏫 <b>Zal ik je plan bijstellen?</b></span></div><div class="sub" style="font-size:12px;margin-top:3px">${I.why} Ik kan de resterende weken opnieuw berekenen vanaf wat je nu aankunt. Je vaste sportmomenten en afgeronde trainingen blijven staan.</div><button class="btn mini p" style="margin:6px 6px 0 0" onclick="adjPlan()">🔄 Voorstel bekijken</button><button class="btn mini" style="margin:6px 0 0" onclick="adjLater()">Later</button></div>`}
+function adjPlan(){const I=adjInfo();if(!I)return;evPropose(I.up,'🔄 Plan bijstellen',I.why+' Voorstel voor '+I.up.map(e=>esc(e.name)).join(', ')+', gebaseerd op je laatste 4 weken. Je vaste sportmomenten blijven staan.','adjLater()')}
+function adjLater(){S.coach=Object.assign({},S.coach,{radj:today});save();render()}
+function genApply(rr){const r=rr||genBuild();if(!r||r.err)return;const C=S.coach=Object.assign({},S.coach),cp=Object.assign({},S.customPlan),gp={},ex=Object.assign({},S.ex),fx={};
+ Object.keys(r.plan).forEach(ds=>{fx[ds]=fixedOf(ds).length});
  Object.keys(C.gen||{}).forEach(ds=>{const c=cp[ds];if(ds>=today&&!(S.td[ds]||{}).done&&c&&(c.src==='trainer'||(c.coach&&c.prev&&c.prev.src==='trainer'))){if(C.gen[ds])cp[ds]=C.gen[ds];else delete cp[ds]}});
- Object.keys(r.plan).forEach(ds=>{if((S.td[ds]||{}).done)return;let o=cp[ds]||null;while(o&&(o.coach||o.src==='trainer'))o=o.coach?o.prev:null;if(!(C.gen&&ds in C.gen))gp[ds]=o;cp[ds]=r.plan[ds]});
- C.gen=Object.assign({},C.gen,gp);S.customPlan=cp;closeS();V.sub='periode';
- if(CM()==='schema'){C.ap=null;coachApply(true)}else save();toast('🎯 Trainersplan staat in je schema ('+Object.keys(gp).length+' dagen).',delGenNow,null,9000)}
-const hasGen=()=>Object.keys(S.customPlan||{}).some(d=>{const c=S.customPlan[d];return d>=today&&(c.src==='trainer'||(c.prev&&c.prev.src==='trainer'))});
-function delGenNow(){coachClear();const g=(S.coach||{}).gen||{},cp=Object.assign({},S.customPlan);Object.keys(cp).forEach(ds=>{if(ds>=today&&cp[ds].src==='trainer'&&!(S.td[ds]||{}).done){if(g[ds])cp[ds]=g[ds];else delete cp[ds];delete g[ds]}});S.customPlan=cp;if(!Object.keys(cp).length)delete S.customPlan;if(CM()==='schema'){S.coach.ap=null;coachApply(true)}else save()}
+ Object.keys(ex).forEach(ds=>{if(ds>=today&&(ex[ds]||[]).some(e=>e.src==='trainer'&&!e.done)){ex[ds]=ex[ds].filter(e=>!(e.src==='trainer'&&!e.done));if(!ex[ds].length)delete ex[ds]}});
+ let nx=0;
+ Object.keys(r.plan).forEach(ds=>{if((S.td[ds]||{}).done)return;const e=r.plan[ds];
+  if(e.type!=='Rustdag'&&fx[ds]){ex[ds]=[...(ex[ds]||[]),Object.assign({id:'g'+ds.replace(/-/g,'')+Math.random().toString(36).slice(2,5),km:'',done:false},e)];nx++;return}
+  let o=cp[ds]||null;while(o&&(o.coach||o.src==='trainer'))o=o.coach?o.prev:null;if(!(C.gen&&ds in C.gen))gp[ds]=o;cp[ds]=e});
+ C.gen=Object.assign({},C.gen,gp);S.customPlan=cp;S.ex=ex;
+ const evs=(r.goals||[]).map(g=>g.id).filter(Boolean);if(!evs.length&&r.gd)(S.events||[]).filter(e=>e.ds===r.gd).forEach(e=>evs.push(e.id));
+ let th0=0;try{th0=(tpace()||{}).v||0}catch(e){}C.plan={evs,days:r.daysBy||(r.ty&&r.days?{[r.ty]:r.days}:{}),at:today,th:th0};C.radj=today;
+ closeS();V.sub='periode';
+ if(CM()==='schema'){C.ap=null;coachApply(true)}else save();toast('🎯 Plan staat erin ('+(Object.keys(gp).length+nx)+' dagen). Vaste momenten ongewijzigd.',delGenNow,null,9000)}
+const hasGen=()=>Object.keys(S.ex||{}).some(d=>d>=today&&(S.ex[d]||[]).some(e=>e.src==='trainer'))||Object.keys(S.customPlan||{}).some(d=>{const c=S.customPlan[d];return d>=today&&(c.src==='trainer'||(c.prev&&c.prev.src==='trainer'))});
+function delGenNow(){coachClear();const g=(S.coach||{}).gen||{},cp=Object.assign({},S.customPlan);Object.keys(cp).forEach(ds=>{if(ds>=today&&cp[ds].src==='trainer'&&!(S.td[ds]||{}).done){if(g[ds])cp[ds]=g[ds];else delete cp[ds];delete g[ds]}});S.customPlan=cp;if(!Object.keys(cp).length)delete S.customPlan;const ex=Object.assign({},S.ex);Object.keys(ex).forEach(ds=>{if(ds>=today&&(ex[ds]||[]).some(e=>e.src==='trainer'&&!e.done)){ex[ds]=ex[ds].filter(e=>!(e.src==='trainer'&&!e.done));if(!ex[ds].length)delete ex[ds]}});S.ex=ex;if(CM()==='schema'){S.coach.ap=null;coachApply(true)}else save()}
 function delGen(){if(confirm('Het plan van de trainer verwijderen vanaf vandaag? Je gewone schema komt dan terug.')){delGenNow();toast('Trainersplan verwijderd.')}}
 
 /* ===== Persoonlijke records ===== */
@@ -1703,15 +1843,15 @@ function evMsg(T){const e=T.e,n=esc(e.name),d=T.d;
  if(d===0)return`🏁 Vandaag is ${n}! Start rustig, eet en drink vooraf goed en geniet ervan.`;
  if(d===1)return`🏁 Morgen is ${n}. Vandaag alleen een kort, rustig stukje, goed eten en vroeg naar bed.`;
  return`🏁 Nog ${d} dagen tot ${n}: afbouwen. Minder volume (± ${Math.round((1-T.f)*100)}% minder), maar houd een paar korte, vlotte stukken erin zodat je scherp blijft.`}
-function eventCard(){const e=evNext();if(!e)return'';const d=evDays(e),T=taperInfo();
- return`<div class="card" style="padding:9px 13px"><div class="row" style="margin:0"><span>🏁 <b>${esc(e.name)}</b></span><span class="sub">${d>0?'nog '+d+' dag'+(d>1?'en':''):d===0?'vandaag!':'geweest'}</span></div><div class="sub" style="font-size:12px">${sd(e.ds)}${num(e.km)?' · '+fk(num(e.km))+' km':''} · ${T?evMsg(T):d>14?'Je bouwt op. De trainer begint met afbouwen '+(num(e.km)>=30?'2 weken':num(e.km)>=15?'10 dagen':num(e.km)>=5?'1 week':'5 dagen')+' ervoor.':'Je bouwt op.'}</div>${d>7?`<button class="btn mini" style="margin:6px 6px 0 0" onclick="evPlan('${e.id}')">🎯 Trainingsplan maken</button>`:''}<button class="btn mini" style="margin:6px 0 0" onclick="openEvents()">Evenementen beheren</button></div>`}
+function eventCard(){const e=evNext(),pc=postEvCard()+adjCard();if(!e)return pc;const d=evDays(e),T=taperInfo();
+ return pc+`<div class="card" style="padding:9px 13px"><div class="row" style="margin:0"><span>🏁 <b>${esc(e.name)}</b></span><span class="sub">${d>0?'nog '+d+' dag'+(d>1?'en':''):d===0?'vandaag!':'geweest'}</span></div><div class="sub" style="font-size:12px">${sd(e.ds)}${num(e.km)?' · '+fk(num(e.km))+' km':''} · ${T?evMsg(T):d>14?'Je bouwt op. De trainer begint met afbouwen '+(num(e.km)>=30?'2 weken':num(e.km)>=15?'10 dagen':num(e.km)>=5?'1 week':'5 dagen')+' ervoor.':'Je bouwt op.'}</div>${d>7?`<button class="btn mini" style="margin:6px 6px 0 0" onclick="evPlan('${e.id}')">🎯 Trainingsplan maken</button>`:''}<button class="btn mini" style="margin:6px 0 0" onclick="openEvents()">Evenementen beheren</button></div>`}
 function openEvents(){const L=evList();sheet(`<h3>🏁 Evenementen</h3><div class="sub">Zet een wedstrijd of doel op de kalender. De trainer bouwt rustiger af in de dagen ervoor en laat je daarna herstellen.</div>
- ${L.length?L.map(e=>`<div class="row" style="padding:6px 0"><span>${esc(e.name)}<br><small class="sub">${sd(e.ds)}${num(e.km)?' · '+fk(num(e.km))+' km':''}${evDays(e)<0?' · geweest':''}</small></span><span style="white-space:nowrap">${evDays(e)>7?`<button class="btn mini" onclick="evPlan('${e.id}')">🎯 Plan</button> `:''}<button class="btn mini" onclick="evDel('${e.id}')">Verwijder</button></span></div>`).join(''):'<div class="sub" style="margin:8px 0">Nog geen evenementen.</div>'}
- <label>Naam</label><input id="ev_n" maxlength="40" placeholder="bijv. Halve marathon"><label>Datum</label><input type="date" id="ev_d" min="${today}" value="${add(today,28)}"><label>Afstand (km, optioneel)</label><input id="ev_k" type="number" step="0.1" inputmode="decimal" placeholder="bijv. 21.1">
- <button class="btn p big" onclick="evSave()">Toevoegen</button><button class="btn big" onclick="closeS()">Sluiten</button>`)}
-function evSave(){const n=val('ev_n').trim(),d=val('ev_d');if(!n||!/^\d{4}-\d\d-\d\d$/.test(d)){toast('Vul een naam en een datum in');return}S.events=[...(S.events||[]),{id:'v'+Date.now(),ds:d,name:n.slice(0,40),km:num(val('ev_k'))||''}];save();openEvents()}
+ ${L.length?L.map(e=>`<div class="row" style="padding:6px 0"><span>${ICON[evTy(e)]||''} ${esc(e.name)}<br><small class="sub">${sd(e.ds)}${num(e.km)?' · '+fk(num(e.km))+' km':''}${evDays(e)<0?' · geweest':''}</small></span><span style="white-space:nowrap">${evDays(e)>7?`<button class="btn mini" onclick="evPlan('${e.id}')">🎯 Plan</button> `:''}<button class="btn mini" onclick="evDel('${e.id}')">Verwijder</button></span></div>`).join(''):'<div class="sub" style="margin:8px 0">Nog geen evenementen.</div>'}
+ <label>Naam</label><input id="ev_n" maxlength="40" placeholder="bijv. Halve marathon"><label>Datum</label><input type="date" id="ev_d" min="${today}" value="${add(today,28)}"><label>Sport</label><select id="ev_t">${opts(Object.keys(GEN),'Hardlopen')}</select><label>Afstand (km)</label><input id="ev_k" type="number" step="0.1" inputmode="decimal" placeholder="bijv. 21.1">
+ <button class="btn p big" onclick="evSave()">Toevoegen</button>${L.filter(e=>evDays(e)>=28).length>=1?`<button class="btn big" onclick="openGenMulti()">🏁 Plan voor al mijn evenementen</button>`:''}<button class="btn big" onclick="closeS()">Sluiten</button>`)}
+function evSave(){const n=val('ev_n').trim(),d=val('ev_d');if(!n||!/^\d{4}-\d\d-\d\d$/.test(d)){toast('Vul een naam en een datum in');return}S.events=[...(S.events||[]),{id:'v'+Date.now(),ds:d,name:n.slice(0,40),ty:GEN[val('ev_t')]?val('ev_t'):'Hardlopen',km:num(val('ev_k'))||''}];save();openEvents()}
 function evPlan(id){const e=evList().find(x=>x.id===id);if(!e)return;closeS();openGen();const km=num(e.km),set=(i,v)=>{const el=document.getElementById(i);if(el)el.value=v},K=km>=40?'k42':km>=19?'k21':km>=13?'k15':km>=9?'k10':km>=4.5?'k5':'';
- if(K&&Math.abs(km-PROG[K].goal)<=PROG[K].goal*.12){set('g_p',K);genProg();set('g_d',e.ds)}else{if(km>0)set('g_k',km);set('g_d',e.ds)}genPrev()}
+ const ety=evTy(e);if(ety!=='Hardlopen'){set('g_p','');genProg();set('g_t',ety);genDef();if(km>0)set('g_k',km);set('g_d',e.ds)}else if(K&&Math.abs(km-PROG[K].goal)<=PROG[K].goal*.12){set('g_p',K);genProg();set('g_d',e.ds)}else{if(km>0)set('g_k',km);set('g_d',e.ds)}genPrev()}
 function evDel(id){S.events=(S.events||[]).filter(e=>e.id!==id);if(!S.events.length)delete S.events;save();openEvents()}
 /* --- delen naar Sportmaat (Android): FIT-bestanden uit de deel-knop --- */
 async function shareCheck(){try{if(/[?&]shared=err/.test(location.search)){try{history.replaceState(null,'',location.pathname)}catch(e){}toast('⚠️ Het gedeelde bestand kon niet worden opgeslagen. Importeer het via Fit → FIT-bestand importeren.',null,null,9000);return}if(!/[?&]shared=/.test(location.search))return;const c=await caches.open('sportmaat-share'),ks=await c.keys(),fs=[];
